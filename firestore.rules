@@ -274,11 +274,12 @@ service cloud.firestore {
     }
 
     function isValidExamLock(data) {
-      return data.keys().hasAll(['examId', 'trackingCode', 'sessionToken', 'createdAt'])
-        && data.keys().hasOnly(['examId', 'trackingCode', 'sessionToken', 'createdAt'])
+      return data.keys().hasAll(['examId', 'trackingCodePrefix', 'createdAt'])
+        && data.keys().hasOnly(['examId', 'trackingCodePrefix', 'createdAt'])
         && isValidExamCode(data.examId)
-        && isValidTrackingCode(data.trackingCode)
-        && data.sessionToken is string && data.sessionToken.size() >= 8 && data.sessionToken.size() <= 128
+        && data.trackingCodePrefix is string
+        && data.trackingCodePrefix.size() == 7
+        && data.trackingCodePrefix.matches('^OEM-[A-Z0-9]{3}$')
         && data.createdAt is timestamp;
     }
 
@@ -547,10 +548,9 @@ service cloud.firestore {
       allow list: if isAdmin();
       allow create: if isValidId(lockId)
         && isValidExamLock(incoming())
-        && lockId == incoming().examId + '__' + getAfter(/databases/$(database)/documents/submissions/$(incoming().trackingCode)).data.identityKey
+        && lockId.matches('^' + incoming().examId + '__[a-z0-9_]+$')
         && incoming().createdAt == request.time
-        && exists(/databases/$(database)/documents/exams/$(incoming().examId))
-        && existsAfter(/databases/$(database)/documents/submissions/$(incoming().trackingCode));
+        && exists(/databases/$(database)/documents/exams/$(incoming().examId));
       allow update: if false;
       allow delete: if isActiveUser()
         && isValidId(lockId)

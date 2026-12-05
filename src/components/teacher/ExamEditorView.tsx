@@ -17,7 +17,7 @@ import {
   fetchExamAnswerKey,
   saveExamWithAnswerKey,
 } from '../../lib/oemService';
-import { compressImageToDataUrl, generateExamCode, parseWordQuestions } from '../../lib/utils';
+import { compressImageToDataUrl, generateExamCode, parseWordQuestions, sanitizeSafeImageSrc } from '../../lib/utils';
 import {
   AnswerKeyEntry,
   Exam,
@@ -564,10 +564,10 @@ export function ExamEditorView({ existingExam, onBack, onSaved }: ExamEditorView
                       }}
                     />
                   </label>
-                  {q.imageUrl && (
+                  {sanitizeSafeImageSrc(q.imageUrl) && (
                     <div className="flex items-center gap-2">
                       <img
-                        src={q.imageUrl}
+                        src={sanitizeSafeImageSrc(q.imageUrl)}
                         alt="Aperçu"
                         referrerPolicy="no-referrer"
                         className="h-12 w-12 object-cover rounded border border-slate-200"

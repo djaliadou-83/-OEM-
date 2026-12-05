@@ -166,8 +166,7 @@ export interface Submission {
 export interface ExamLock {
   id: string;
   examId: string;
-  trackingCode: string;
-  sessionToken: string;
+  trackingCodePrefix: string;
   createdAt: Timestamp;
 }
 

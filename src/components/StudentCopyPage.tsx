@@ -3,7 +3,7 @@ import { ArrowLeft, CheckCircle2, Clock, Download, FileText, RefreshCw } from 'l
 import { useApp } from '../contexts/AppContext';
 import { exportStudentCopyToPdf } from '../lib/exportUtils';
 import { fetchExamByCode, fetchSubmissionByTrackingCode } from '../lib/oemService';
-import { formatDuration, formatFrenchDate } from '../lib/utils';
+import { formatDuration, formatFrenchDate, sanitizeSafeImageSrc } from '../lib/utils';
 import { Exam, Submission } from '../types/oem';
 import { OemLogo } from './OemLogo';
 
@@ -217,9 +217,9 @@ export function StudentCopyPage({ trackingCode }: StudentCopyPageProps) {
                     </span>
                   ) : q.type === 'photo_upload' ? (
                     <div className="space-y-2">
-                      {ans.photoDataUrl && (
+                      {sanitizeSafeImageSrc(ans.photoDataUrl) && (
                         <img
-                          src={ans.photoDataUrl}
+                          src={sanitizeSafeImageSrc(ans.photoDataUrl)}
                           alt="Feuille élève"
                           referrerPolicy="no-referrer"
                           className="max-h-64 rounded border border-slate-200"

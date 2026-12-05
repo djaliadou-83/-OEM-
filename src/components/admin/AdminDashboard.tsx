@@ -1110,7 +1110,7 @@ export function AdminDashboard() {
               <form
                 onSubmit={async (e) => {
                   e.preventDefault();
-                  if (newDevCode.trim().length < 6) return;
+                  if (newDevCode.trim().length < 8) return;
                   setSavingDevCode(true);
                   setDevCodeSavedMsg(false);
                   try {
@@ -1129,13 +1129,13 @@ export function AdminDashboard() {
                   Code unique d’accès développeur (Ctrl + Alt + A)
                 </h2>
                 <p className="text-xs text-[var(--oem-text-muted)]">
-                  Définissez un nouveau code unique (minimum 6 caractères) pour accéder à la console
+                  Définissez un nouveau code unique (minimum 8 caractères) pour accéder à la console
                   administrateur.
                 </p>
                 <div className="flex flex-wrap items-center gap-3">
                   <input
                     type="password"
-                    minLength={6}
+                    minLength={8}
                     required
                     value={newDevCode}
                     onChange={(e) => setNewDevCode(e.target.value)}

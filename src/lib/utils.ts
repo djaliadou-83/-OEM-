@@ -82,6 +82,23 @@ export function formatFrenchDate(date: Date | null | undefined): string {
   }).format(date);
 }
 
+export function sanitizeSafeImageSrc(raw?: string | null): string {
+  if (!raw || typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:') {
+      return parsed.toString();
+    }
+  } catch {
+    return '';
+  }
+  return '';
+}
+
 export async function compressImageToDataUrl(
   file: File,
   options: { maxWidth?: number; maxHeight?: number; maxBytes?: number; preserveTransparency?: boolean } = {}
@@ -99,10 +116,6 @@ export async function compressImageToDataUrl(
     reader.onerror = () => reject(new Error("Impossible de lire le fichier image."));
     reader.readAsDataURL(file);
   });
-
-  if (file.type === 'image/svg+xml' && dataUrl.length <= maxBytes) {
-    return dataUrl;
-  }
 
   const img = await new Promise<HTMLImageElement>((resolve, reject) => {
     const image = new Image();

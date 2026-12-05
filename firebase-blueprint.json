@@ -233,15 +233,14 @@
     },
     "ExamLock": {
       "title": "ExamLock",
-      "description": "Duplicate and impersonation prevention lock per student identity per exam.",
+      "description": "Duplicate prevention lock per student identity per exam without exposing session tokens or full tracking codes.",
       "type": "object",
       "properties": {
         "examId": { "type": "string", "minLength": 4, "maxLength": 16, "pattern": "^[A-Z0-9_\\-]+$" },
-        "trackingCode": { "type": "string", "minLength": 8, "maxLength": 32, "pattern": "^[A-Z0-9_\\-]+$" },
-        "sessionToken": { "type": "string", "minLength": 8, "maxLength": 128 },
+        "trackingCodePrefix": { "type": "string", "minLength": 7, "maxLength": 7, "pattern": "^OEM-[A-Z0-9]{3}$" },
         "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["examId", "trackingCode", "sessionToken", "createdAt"]
+      "required": ["examId", "trackingCodePrefix", "createdAt"]
     },
     "ActivityLog": {
       "title": "ActivityLog",

@@ -2,21 +2,22 @@ import React from 'react';
 
 interface State {
   hasError: boolean;
-  message: string;
 }
 
 export class ErrorBoundary extends React.Component<{ children: React.ReactNode }, State> {
   constructor(props: { children: React.ReactNode }) {
     super(props);
-    this.state = { hasError: false, message: '' };
+    this.state = { hasError: false };
   }
 
-  static getDerivedStateFromError(error: Error): State {
-    return { hasError: true, message: error.message || 'Une erreur inattendue est survenue.' };
+  static getDerivedStateFromError(): State {
+    return { hasError: true };
   }
 
   componentDidCatch(error: Error): void {
-    console.error('OEM Application Error:', error);
+    if (import.meta.env.DEV) {
+      console.error('OEM ErrorBoundary:', error.message);
+    }
   }
 
   render() {
@@ -31,9 +32,6 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
               Une erreur technique s’est produite lors du chargement de cette page. Vos brouillons
               locaux restent enregistrés sur votre appareil.
             </p>
-            <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs font-mono text-left text-slate-700 mb-6 break-words max-h-40 overflow-y-auto">
-              {this.state.message}
-            </div>
             <button
               type="button"
               onClick={() => {

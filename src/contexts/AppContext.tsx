@@ -13,6 +13,7 @@ import {
   ensureUserProfile,
   fetchBrandingSettings,
 } from '../lib/oemService';
+import { sanitizeSafeImageSrc } from '../lib/utils';
 import { BrandingSettings, UserProfile } from '../types/oem';
 
 export type AppRoute =
@@ -164,14 +165,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (branding.platformName) {
       document.title = branding.platformName;
     }
-    if (branding.favicon) {
+    const safeFavicon = sanitizeSafeImageSrc(branding.favicon);
+    if (safeFavicon) {
       let link = document.querySelector<HTMLLinkElement>("link[rel='icon']");
       if (!link) {
         link = document.createElement('link');
         link.rel = 'icon';
         document.head.appendChild(link);
       }
-      link.href = branding.favicon;
+      link.href = safeFavicon;
     }
   }, [branding]);
 

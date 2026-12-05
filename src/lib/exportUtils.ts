@@ -1,8 +1,8 @@
-import * as XLSX from 'xlsx';
+import writeXlsxFile, { type Row } from 'write-excel-file/browser';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { BrandingSettings, Exam, Submission } from '../types/oem';
-import { formatDuration, formatFrenchDate } from './utils';
+import { formatDuration, formatFrenchDate, sanitizeSafeImageSrc } from './utils';
 
 const STATUS_LABELS: Record<string, string> = {
   in_progress: 'En cours',
@@ -10,30 +10,53 @@ const STATUS_LABELS: Record<string, string> = {
   graded: 'Corrigée',
 };
 
-export function exportResultsToExcel(exam: Exam, submissions: Submission[]): void {
-  const rows = submissions.map((s) => ({
-    'Code de suivi': s.trackingCode,
-    Nom: s.studentLastName,
-    Prénom: s.studentFirstName,
-    Classe: s.studentClass,
-    Établissement: s.studentSchool,
-    Note: s.score,
-    Barème: s.maxScore,
-    'Statut': STATUS_LABELS[s.status] || s.status,
-    'Heure de participation': formatFrenchDate(s.startedAt?.toDate()),
-    'Heure de remise': formatFrenchDate(s.submittedAt?.toDate()),
-    'Temps passé': formatDuration(s.timeSpentSeconds),
-    Commentaire: s.teacherComment || '',
-  }));
+function sanitizeSpreadsheetCell(value: string): string {
+  const str = String(value ?? '');
+  if (/^[=+\-@\t\r]/.test(str)) {
+    return `'${str}`;
+  }
+  return str;
+}
 
-  const worksheet = XLSX.utils.json_to_sheet(rows);
-  const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, 'Résultats');
-  XLSX.writeFile(workbook, `OEM_Resultats_${exam.code}.xlsx`);
+export function exportResultsToExcel(exam: Exam, submissions: Submission[]): void {
+  const headerRow: Row = [
+    { value: 'Code de suivi', fontWeight: 'bold' },
+    { value: 'Nom', fontWeight: 'bold' },
+    { value: 'Prénom', fontWeight: 'bold' },
+    { value: 'Classe', fontWeight: 'bold' },
+    { value: 'Établissement', fontWeight: 'bold' },
+    { value: 'Note', fontWeight: 'bold' },
+    { value: 'Barème', fontWeight: 'bold' },
+    { value: 'Statut', fontWeight: 'bold' },
+    { value: 'Heure de participation', fontWeight: 'bold' },
+    { value: 'Heure de remise', fontWeight: 'bold' },
+    { value: 'Temps passé', fontWeight: 'bold' },
+    { value: 'Commentaire', fontWeight: 'bold' },
+  ];
+
+  const dataRows: Row[] = submissions.map((s) => [
+    sanitizeSpreadsheetCell(s.trackingCode),
+    sanitizeSpreadsheetCell(s.studentLastName),
+    sanitizeSpreadsheetCell(s.studentFirstName),
+    sanitizeSpreadsheetCell(s.studentClass),
+    sanitizeSpreadsheetCell(s.studentSchool),
+    Number(s.score) || 0,
+    Number(s.maxScore) || 0,
+    sanitizeSpreadsheetCell(STATUS_LABELS[s.status] || s.status),
+    sanitizeSpreadsheetCell(formatFrenchDate(s.startedAt?.toDate())),
+    sanitizeSpreadsheetCell(formatFrenchDate(s.submittedAt?.toDate())),
+    sanitizeSpreadsheetCell(formatDuration(s.timeSpentSeconds)),
+    sanitizeSpreadsheetCell(s.teacherComment || ''),
+  ]);
+
+  const safeCode = exam.code.replace(/[^A-Z0-9_\-]/gi, '');
+  void writeXlsxFile([headerRow, ...dataRows], { sheet: 'Résultats' }).toFile(
+    `OEM_Resultats_${safeCode}.xlsx`
+  );
 }
 
 function addLogoToPdf(doc: jsPDF, branding?: BrandingSettings | null): number {
-  const logo = branding?.logoLight;
+  const logo = sanitizeSafeImageSrc(branding?.logoLight);
   if (logo && logo.startsWith('data:image/')) {
     try {
       const format = logo.includes('image/png') ? 'PNG' : 'JPEG';
@@ -110,7 +133,8 @@ export function exportResultsToPdf(
     styles: { fontSize: 8 },
   });
 
-  doc.save(`OEM_Resultats_${exam.code}.pdf`);
+  const safeCode = exam.code.replace(/[^A-Z0-9_\-]/gi, '');
+  doc.save(`OEM_Resultats_${safeCode}.pdf`);
 }
 
 export function exportStudentCopyToPdf(
@@ -184,5 +208,6 @@ export function exportStudentCopyToPdf(
     styles: { fontSize: 8 },
   });
 
-  doc.save(`OEM_Copie_${submission.trackingCode}.pdf`);
+  const safeTracking = submission.trackingCode.replace(/[^A-Z0-9_\-]/gi, '');
+  doc.save(`OEM_Copie_${safeTracking}.pdf`);
 }

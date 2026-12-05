@@ -1,4 +1,5 @@
 import { useApp } from '../contexts/AppContext';
+import { sanitizeSafeImageSrc } from '../lib/utils';
 
 interface OemLogoProps {
   variant?: 'light' | 'dark';
@@ -7,7 +8,8 @@ interface OemLogoProps {
 
 export function OemLogo({ variant = 'light', size = 'md' }: OemLogoProps) {
   const { branding } = useApp();
-  const src = variant === 'dark' ? branding.logoDark || branding.logoLight : branding.logoLight;
+  const rawSrc = variant === 'dark' ? branding.logoDark || branding.logoLight : branding.logoLight;
+  const src = sanitizeSafeImageSrc(rawSrc);
 
   const imgSizeClass =
     size === 'sm' ? 'h-8 w-8' : size === 'lg' ? 'h-12 w-12' : 'h-9 w-9';

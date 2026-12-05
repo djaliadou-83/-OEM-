@@ -669,13 +669,22 @@ export async function startOrResumeStudentExam(params: {
   lastName: string;
   className: string;
   schoolName: string;
+  localTrackingCode?: string;
   localSessionToken?: string;
 }): Promise<
   | { outcome: 'started'; submission: Submission; sessionToken: string }
   | { outcome: 'resumed'; submission: Submission }
   | { outcome: 'locked'; trackingCodePrefix: string; identityKey: string }
 > {
-  const { exam, firstName, lastName, className, schoolName, localSessionToken } = params;
+  const {
+    exam,
+    firstName,
+    lastName,
+    className,
+    schoolName,
+    localTrackingCode,
+    localSessionToken,
+  } = params;
   const identityKey = buildIdentityKey(lastName, firstName, className, schoolName);
   const lockId = `${exam.code}__${identityKey}`;
   const lockRef = doc(db, 'examLocks', lockId);
@@ -684,18 +693,25 @@ export async function startOrResumeStudentExam(params: {
     const lockSnap = await getDoc(lockRef);
     if (lockSnap.exists()) {
       const lockData = lockSnap.data() as ExamLock;
-      if (localSessionToken && localSessionToken === lockData.sessionToken) {
-        const subSnap = await getDoc(doc(db, 'submissions', lockData.trackingCode));
+      if (localTrackingCode && localSessionToken) {
+        const subSnap = await getDoc(doc(db, 'submissions', localTrackingCode));
         if (subSnap.exists()) {
-          return {
-            outcome: 'resumed',
-            submission: { id: subSnap.id, ...(subSnap.data() as Omit<Submission, 'id'>) },
-          };
+          const subData = subSnap.data() as Omit<Submission, 'id'>;
+          if (
+            subData.examId === exam.code &&
+            subData.identityKey === identityKey &&
+            subData.sessionToken === localSessionToken
+          ) {
+            return {
+              outcome: 'resumed',
+              submission: { id: subSnap.id, ...subData },
+            };
+          }
         }
       }
       return {
         outcome: 'locked',
-        trackingCodePrefix: lockData.trackingCode.slice(0, 7),
+        trackingCodePrefix: lockData.trackingCodePrefix || 'OEM-***',
         identityKey,
       };
     }
@@ -729,8 +745,7 @@ export async function startOrResumeStudentExam(params: {
     });
     batch.set(lockRef, {
       examId: exam.code,
-      trackingCode,
-      sessionToken,
+      trackingCodePrefix: trackingCode.slice(0, 7),
       createdAt: serverTimestamp(),
     });
     await batch.commit();

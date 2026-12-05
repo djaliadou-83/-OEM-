@@ -24,7 +24,7 @@ import {
   resetStudentLock,
   saveExamWithAnswerKey,
 } from '../../lib/oemService';
-import { formatDuration, formatFrenchDate } from '../../lib/utils';
+import { formatDuration, formatFrenchDate, sanitizeSafeImageSrc } from '../../lib/utils';
 import { Exam, ExamAnswerKey, Submission } from '../../types/oem';
 
 interface ExamGradingViewProps {
@@ -523,9 +523,9 @@ export function ExamGradingView({ exam, onBack, onExamUpdated }: ExamGradingView
                         </span>
                       ) : q.type === 'photo_upload' ? (
                         <div className="space-y-2">
-                          {ans.photoDataUrl && (
+                          {sanitizeSafeImageSrc(ans.photoDataUrl) && (
                             <img
-                              src={ans.photoDataUrl}
+                              src={sanitizeSafeImageSrc(ans.photoDataUrl)}
                               alt="Feuille élève"
                               referrerPolicy="no-referrer"
                               className="max-h-72 rounded border border-slate-200"

@@ -32,7 +32,7 @@ import {
   saveLocalDraft,
   saveLocalSession,
 } from '../lib/offlineDraftStore';
-import { compressImageToDataUrl, formatDuration, formatFrenchDate } from '../lib/utils';
+import { compressImageToDataUrl, formatDuration, formatFrenchDate, sanitizeSafeImageSrc } from '../lib/utils';
 import { Exam, School, SchoolClass, StudentAnswerValue, Submission } from '../types/oem';
 import { OemLogo } from './OemLogo';
 
@@ -289,6 +289,7 @@ export function StudentExamPage({ code }: StudentExamPageProps) {
         lastName,
         className: finalClass,
         schoolName: finalSchool,
+        localTrackingCode: localSession?.trackingCode,
         localSessionToken: localSession?.sessionToken,
       });
 
@@ -736,10 +737,10 @@ export function StudentExamPage({ code }: StudentExamPageProps) {
           </span>
         </div>
 
-        {q.imageUrl && (
+        {sanitizeSafeImageSrc(q.imageUrl) && (
           <div className="rounded-lg border border-[var(--oem-border)] overflow-hidden bg-slate-50 max-w-xl">
             <img
-              src={q.imageUrl}
+              src={sanitizeSafeImageSrc(q.imageUrl)}
               alt={`Illustration question ${qIndex + 1}`}
               referrerPolicy="no-referrer"
               className="max-h-80 w-auto object-contain mx-auto"
@@ -876,10 +877,10 @@ export function StudentExamPage({ code }: StudentExamPageProps) {
                 }}
               />
             </label>
-            {val.photoDataUrl && (
+            {sanitizeSafeImageSrc(val.photoDataUrl) && (
               <div className="border border-[var(--oem-border)] rounded-lg p-2 bg-slate-50 max-w-md">
                 <img
-                  src={val.photoDataUrl}
+                  src={sanitizeSafeImageSrc(val.photoDataUrl)}
                   alt="Copie photographiée"
                   referrerPolicy="no-referrer"
                   className="max-h-72 w-auto mx-auto rounded"

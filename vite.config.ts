@@ -6,7 +6,6 @@ import { defineConfig } from 'vite';
 
 export default defineConfig(() => {
   return {
-    // Relative base ensures GitHub Pages deployments (user.github.io/repo/) resolve assets cleanly without a blank page
     base: './',
     plugins: [
       react(),
@@ -24,9 +23,29 @@ export default defineConfig(() => {
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, { recursive: true, force: true });
           }
+          const unusedAttachDir = path.resolve(distDir, 'assets', 'aistudio');
+          if (fs.existsSync(unusedAttachDir)) {
+            fs.rmSync(unusedAttachDir, { recursive: true, force: true });
+          }
         },
       },
     ],
+    build: {
+      sourcemap: false,
+      minify: 'esbuild' as const,
+      target: 'es2020',
+      rollupOptions: {
+        output: {
+          chunkFileNames: 'assets/oem-[hash].js',
+          entryFileNames: 'assets/oem-[hash].js',
+          assetFileNames: 'assets/oem-[hash].[ext]',
+        },
+      },
+    },
+    esbuild: {
+      legalComments: 'none' as const,
+      drop: ['debugger' as const],
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

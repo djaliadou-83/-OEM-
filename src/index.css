@@ -24,8 +24,10 @@
     color: var(--oem-text);
     width: 100%;
     max-width: 100%;
-    overflow-x: clip;
-    overscroll-behavior-x: none;
+    min-height: 100vh;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: none;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
     -webkit-font-smoothing: antialiased;
@@ -35,7 +37,10 @@
   #root {
     width: 100%;
     max-width: 100%;
-    overflow-x: clip;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
   }
 
   button,

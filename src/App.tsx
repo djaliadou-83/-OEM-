@@ -5,6 +5,7 @@ import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { HomePage } from './components/HomePage';
 import { OpenExamsPage } from './components/OpenExamsPage';
+import { PWAInstallBanner } from './components/PWAInstallBanner';
 import { StudentCopyPage } from './components/StudentCopyPage';
 import { StudentExamPage } from './components/StudentExamPage';
 import { TeacherAuthModal } from './components/TeacherAuthModal';
@@ -24,6 +25,7 @@ function AppRouter() {
           <div className="h-full w-2/5 bg-gradient-to-r from-[var(--oem-purple-secondary)] via-[var(--oem-gold)] to-[var(--oem-purple-primary)] oem-top-progress" />
         </div>
       )}
+      <PWAInstallBanner />
       <Header />
       <div key={route.page} className="flex-1 flex flex-col w-full min-w-0 oem-fade-up">
         {route.page === 'home' && <HomePage />}

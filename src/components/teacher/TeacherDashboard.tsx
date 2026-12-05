@@ -12,11 +12,12 @@ import { useApp } from '../../contexts/AppContext';
 import { deleteExam, fetchTeacherExams } from '../../lib/oemService';
 import { formatFrenchDate } from '../../lib/utils';
 import { Exam } from '../../types/oem';
+import { TeacherAuthPanel } from '../TeacherAuthModal';
 import { ExamEditorView } from './ExamEditorView';
 import { ExamGradingView } from './ExamGradingView';
 
 export function TeacherDashboard() {
-  const { firebaseUser, profile, authReady, signInWithGoogle, authError } = useApp();
+  const { firebaseUser, profile, authReady } = useApp();
   const [exams, setExams] = useState<Exam[]>([]);
   const [loading, setLoading] = useState(true);
   const [mode, setMode] = useState<'list' | 'edit' | 'grade'>('list');
@@ -52,24 +53,8 @@ export function TeacherDashboard() {
 
   if (!firebaseUser) {
     return (
-      <main className="flex-1 max-w-lg mx-auto px-4 py-16 w-full">
-        <div className="bg-white border border-[var(--oem-border)] rounded-xl p-8 text-center shadow-sm space-y-4">
-          <h1 className="text-xl font-bold text-[var(--oem-purple-deep)]">
-            Espace Enseignant OEM
-          </h1>
-          <p className="text-sm text-[var(--oem-text-muted)]">
-            Connectez-vous avec votre compte Google pour créer vos examens, partager les liens
-            avec vos élèves et corriger les copies.
-          </p>
-          {authError && <p className="text-xs text-red-600">{authError}</p>}
-          <button
-            type="button"
-            onClick={() => void signInWithGoogle()}
-            className="px-6 py-3 rounded-lg bg-[var(--oem-purple-primary)] text-white text-sm font-bold hover:bg-[var(--oem-purple-deep)]"
-          >
-            Se connecter avec Google
-          </button>
-        </div>
+      <main className="flex-1 max-w-md mx-auto px-4 py-10 sm:py-14 w-full flex items-center">
+        <TeacherAuthPanel initialTab="login" />
       </main>
     );
   }

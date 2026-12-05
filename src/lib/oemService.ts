@@ -81,6 +81,7 @@ export async function ensureUserProfile(params: {
   uid: string;
   displayName: string;
   email: string;
+  phone?: string;
   isBootstrappedAdmin: boolean;
 }): Promise<{ profile: UserProfile; isAdmin: boolean }> {
   const userRef = doc(db, 'users', params.uid);
@@ -97,6 +98,7 @@ export async function ensureUserProfile(params: {
       uid: params.uid,
       displayName: params.displayName.slice(0, 120) || 'Enseignant',
       email: params.email.slice(0, 160),
+      phone: (params.phone || '').trim().slice(0, 30),
       role: 'teacher' as const,
       status: 'active' as const,
       schoolName: '',
@@ -133,6 +135,7 @@ export async function updateUserStatusAdmin(
       uid: user.uid,
       displayName: user.displayName,
       email: user.email,
+      phone: user.phone || '',
       role: user.role,
       status,
       schoolName: user.schoolName || '',

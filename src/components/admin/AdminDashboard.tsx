@@ -898,6 +898,7 @@ export function AdminDashboard() {
                       <tr>
                         <th className="py-3 px-4 font-semibold">Nom</th>
                         <th className="py-3 px-4 font-semibold">E-mail</th>
+                        <th className="py-3 px-4 font-semibold">Téléphone</th>
                         <th className="py-3 px-4 font-semibold">Statut</th>
                         <th className="py-3 px-4 font-semibold">Rôle</th>
                         <th className="py-3 px-4 font-semibold text-right">Actions</th>
@@ -910,6 +911,7 @@ export function AdminDashboard() {
                           <tr key={u.uid}>
                             <td className="py-3 px-4 font-semibold">{u.displayName}</td>
                             <td className="py-3 px-4 font-mono text-slate-600">{u.email}</td>
+                            <td className="py-3 px-4 font-mono text-slate-600">{u.phone || '—'}</td>
                             <td className="py-3 px-4">
                               <span
                                 className={

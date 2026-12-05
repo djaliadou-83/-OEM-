@@ -27,6 +27,10 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
 
+    function isTeacherSignedIn() {
+      return isSignedIn() && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
@@ -81,7 +85,7 @@ service cloud.firestore {
     }
 
     function isActiveUser() {
-      return isVerifiedUser() && (
+      return isTeacherSignedIn() && (
         isAdmin() ||
         !exists(/databases/$(database)/documents/users/$(request.auth.uid)) ||
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active'
@@ -93,10 +97,11 @@ service cloud.firestore {
     // -------------------------------------------------------------------------
     function isValidUserProfile(data) {
       return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'status', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'displayName', 'email', 'role', 'status', 'schoolName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'phone', 'role', 'status', 'schoolName', 'createdAt', 'updatedAt'])
         && isValidId(data.uid)
         && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
         && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 30))
         && data.role in ['teacher', 'admin']
         && data.status in ['active', 'disabled']
         && (!('schoolName' in data) || (data.schoolName is string && data.schoolName.size() <= 150))
@@ -315,7 +320,7 @@ service cloud.firestore {
     match /users/{userId} {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
       allow list: if isAdmin();
-      allow create: if isVerifiedUser()
+      allow create: if isTeacherSignedIn()
         && isValidId(userId)
         && isOwner(userId)
         && isValidUserProfile(incoming())
@@ -324,7 +329,7 @@ service cloud.firestore {
         && incoming().status == 'active'
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
-      allow update: if isVerifiedUser()
+      allow update: if isTeacherSignedIn()
         && isValidId(userId)
         && isValidUserProfile(incoming())
         && incoming().uid == existing().uid
@@ -336,7 +341,7 @@ service cloud.firestore {
             isOwner(userId)
             && incoming().role == existing().role
             && incoming().status == existing().status
-            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'schoolName', 'updatedAt'])
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'schoolName', 'updatedAt'])
           )
         );
       allow delete: if isAdmin() && isValidId(userId);

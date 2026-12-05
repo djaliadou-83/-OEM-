@@ -7,6 +7,7 @@ import { HomePage } from './components/HomePage';
 import { OpenExamsPage } from './components/OpenExamsPage';
 import { StudentCopyPage } from './components/StudentCopyPage';
 import { StudentExamPage } from './components/StudentExamPage';
+import { TeacherAuthModal } from './components/TeacherAuthModal';
 import { TeacherDashboard } from './components/teacher/TeacherDashboard';
 import { AppProvider, useApp } from './contexts/AppContext';
 
@@ -23,6 +24,7 @@ function AppRouter() {
       {route.page === 'teacher' && <TeacherDashboard />}
       {route.page === 'admin' && <AdminDashboard />}
       <Footer />
+      <TeacherAuthModal />
       <AdminAccessModal />
     </div>
   );

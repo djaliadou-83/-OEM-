@@ -4,8 +4,16 @@ import { useApp } from '../contexts/AppContext';
 import { OemLogo } from './OemLogo';
 
 export function Header() {
-  const { route, navigate, firebaseUser, profile, signInWithGoogle, logout, authError, clearAuthError } =
-    useApp();
+  const {
+    route,
+    navigate,
+    firebaseUser,
+    profile,
+    openTeacherAuthModal,
+    logout,
+    authError,
+    clearAuthError,
+  } = useApp();
   const [helpOpen, setHelpOpen] = useState(false);
 
   return (
@@ -87,7 +95,7 @@ export function Header() {
             ) : (
               <button
                 type="button"
-                onClick={() => void signInWithGoogle()}
+                onClick={() => openTeacherAuthModal('login')}
                 className="px-4 py-2 rounded-lg border border-[var(--oem-purple-primary)] text-[var(--oem-purple-primary)] text-xs sm:text-sm font-semibold hover:bg-[var(--oem-purple-soft)] transition-colors whitespace-nowrap shrink-0"
               >
                 Se connecter

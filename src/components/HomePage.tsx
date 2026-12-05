@@ -2,13 +2,12 @@ import React, { useState } from 'react';
 import { useApp } from '../contexts/AppContext';
 
 export function HomePage() {
-  const { navigate, firebaseUser, signInWithGoogle, authError, branding } = useApp();
+  const { navigate, firebaseUser, openTeacherAuthModal, authError, branding } = useApp();
   const [examCode, setExamCode] = useState('');
   const [examCodeError, setExamCodeError] = useState<string | null>(null);
   const [showCopyInput, setShowCopyInput] = useState(false);
   const [copyCode, setCopyCode] = useState('');
   const [copyCodeError, setCopyCodeError] = useState<string | null>(null);
-  const [signingIn, setSigningIn] = useState(false);
 
   const handleOpenExam = (e: React.FormEvent) => {
     e.preventDefault();
@@ -36,18 +35,12 @@ export function HomePage() {
     navigate(`/copy/${cleaned}`);
   };
 
-  const handleTeacherConnect = async () => {
+  const handleTeacherAction = (tab: 'login' | 'register') => {
     if (firebaseUser) {
       navigate('/teacher');
       return;
     }
-    setSigningIn(true);
-    try {
-      const user = await signInWithGoogle();
-      if (user) navigate('/teacher');
-    } finally {
-      setSigningIn(false);
-    }
+    openTeacherAuthModal(tab);
   };
 
   return (
@@ -175,23 +168,17 @@ export function HomePage() {
                 <div className="flex flex-wrap items-center justify-end gap-3">
                   <button
                     type="button"
-                    disabled={signingIn}
-                    onClick={() => void handleTeacherConnect()}
-                    className="px-4 py-2.5 rounded-lg border border-[var(--oem-border)] text-[var(--oem-purple-primary)] text-xs sm:text-sm font-bold tracking-wide hover:bg-[var(--oem-purple-soft)] transition-colors whitespace-nowrap disabled:opacity-60"
+                    onClick={() => handleTeacherAction('register')}
+                    className="px-4 py-2.5 rounded-lg border border-[var(--oem-border)] text-[var(--oem-purple-primary)] text-xs sm:text-sm font-bold tracking-wide hover:bg-[var(--oem-purple-soft)] transition-colors whitespace-nowrap"
                   >
                     {firebaseUser ? 'MON ESPACE' : 'CRÉER UN COMPTE'}
                   </button>
                   <button
                     type="button"
-                    disabled={signingIn}
-                    onClick={() => void handleTeacherConnect()}
-                    className="px-5 py-2.5 rounded-lg bg-[var(--oem-purple-secondary)] text-white text-xs sm:text-sm font-bold tracking-wide hover:bg-[var(--oem-purple-primary)] transition-colors whitespace-nowrap disabled:opacity-60"
+                    onClick={() => handleTeacherAction('login')}
+                    className="px-5 py-2.5 rounded-lg bg-[var(--oem-purple-secondary)] text-white text-xs sm:text-sm font-bold tracking-wide hover:bg-[var(--oem-purple-primary)] transition-colors whitespace-nowrap"
                   >
-                    {firebaseUser
-                      ? 'ACCÉDER AUX EXAMENS'
-                      : signingIn
-                      ? 'CONNEXION...'
-                      : 'SE CONNECTER'}
+                    {firebaseUser ? 'ACCÉDER AUX EXAMENS' : 'SE CONNECTER'}
                   </button>
                 </div>
               </div>

@@ -1,6 +1,13 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
-import { auth, BOOTSTRAPPED_ADMIN_EMAIL, googleProvider } from '../lib/firebase';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import {
+  createUserWithEmailAndPassword,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  signOut,
+  updateProfile,
+  User,
+} from 'firebase/auth';
+import { auth, BOOTSTRAPPED_ADMIN_EMAIL } from '../lib/firebase';
 import {
   DEFAULT_BRANDING,
   ensureUserProfile,
@@ -15,6 +22,8 @@ export type AppRoute =
   | { page: 'copy'; trackingCode: string }
   | { page: 'teacher' }
   | { page: 'admin' };
+
+export type TeacherAuthTab = 'login' | 'register';
 
 function parseHashRoute(): AppRoute {
   const raw = window.location.hash.replace(/^#/, '') || '/';
@@ -39,6 +48,38 @@ function parseHashRoute(): AppRoute {
   return { page: 'home' };
 }
 
+function mapFirebaseAuthError(err: unknown): string {
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code?: unknown }).code)
+      : '';
+
+  switch (code) {
+    case 'auth/email-already-in-use':
+      return 'Un compte existe déjà avec cette adresse e-mail. Connectez-vous directement.';
+    case 'auth/invalid-email':
+      return 'Adresse e-mail invalide.';
+    case 'auth/weak-password':
+      return 'Le mot de passe doit contenir au moins 6 caractères.';
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+      return 'Adresse e-mail ou mot de passe incorrect.';
+    case 'auth/user-disabled':
+      return 'Ce compte a été désactivé.';
+    case 'auth/too-many-requests':
+      return 'Trop de tentatives de connexion. Veuillez patienter quelques instants avant de réessayer.';
+    case 'auth/operation-not-allowed':
+      return 'L’authentification par e-mail et mot de passe n’est pas encore activée dans Firebase Console (Authentication → Sign-in method → E-mail / Mot de passe).';
+    case 'auth/network-request-failed':
+      return 'Erreur réseau lors de la connexion. Vérifiez votre accès Internet.';
+    default:
+      return err instanceof Error
+        ? err.message
+        : 'Impossible de finaliser l’authentification. Veuillez réessayer.';
+  }
+}
+
 interface AppContextValue {
   route: AppRoute;
   navigate: (hashPath: string) => void;
@@ -51,7 +92,20 @@ interface AppContextValue {
   authReady: boolean;
   authError: string | null;
   clearAuthError: () => void;
-  signInWithGoogle: () => Promise<User | null>;
+  teacherAuthModalOpen: boolean;
+  teacherAuthTab: TeacherAuthTab;
+  openTeacherAuthModal: (tab?: TeacherAuthTab) => void;
+  closeTeacherAuthModal: () => void;
+  registerTeacherWithEmail: (params: {
+    fullName: string;
+    email: string;
+    phone: string;
+    password: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
+  loginTeacherWithEmail: (params: {
+    email: string;
+    password: string;
+  }) => Promise<{ ok: boolean; user?: User; error?: string }>;
   logout: () => Promise<void>;
   branding: BrandingSettings;
   refreshBranding: () => Promise<void>;
@@ -73,10 +127,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   });
   const [authReady, setAuthReady] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [teacherAuthModalOpen, setTeacherAuthModalOpen] = useState(false);
+  const [teacherAuthTab, setTeacherAuthTab] = useState<TeacherAuthTab>('login');
   const [branding, setBranding] = useState<BrandingSettings>(DEFAULT_BRANDING);
 
+  const isRegisteringRef = useRef(false);
+
   const navigate = useCallback((hashPath: string) => {
-    const target = hashPath.startsWith('#') ? hashPath : `#${hashPath.startsWith('/') ? '' : '/'}${hashPath}`;
+    const target = hashPath.startsWith('#')
+      ? hashPath
+      : `#${hashPath.startsWith('/') ? '' : '/'}${hashPath}`;
     if (window.location.hash !== target) {
       window.location.hash = target;
     } else {
@@ -100,7 +160,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     void refreshBranding();
   }, [refreshBranding]);
 
-  // Apply dynamic favicon & document title whenever branding changes
   useEffect(() => {
     if (branding.platformName) {
       document.title = branding.platformName;
@@ -118,6 +177,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (isRegisteringRef.current) {
+        return;
+      }
       setFirebaseUser(user);
       setAuthError(null);
       if (!user) {
@@ -183,43 +245,81 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setAuthError(null);
   }, []);
 
-  const signInWithGoogle = useCallback(async (): Promise<User | null> => {
+  const openTeacherAuthModal = useCallback((tab: TeacherAuthTab = 'login') => {
     setAuthError(null);
-    try {
-      const cred = await signInWithPopup(auth, googleProvider);
-      return cred.user;
-    } catch (err) {
-      const code = typeof err === 'object' && err !== null && 'code' in err
-        ? String((err as { code?: unknown }).code)
-        : '';
-      const host = typeof window !== 'undefined' ? window.location.hostname : '';
-
-      if (code === 'auth/unauthorized-domain') {
-        setAuthError(
-          `Domaine non autorisé (${host}). Ajoutez « ${host} » dans Firebase Console → Authentication → Paramètres → Domaines autorisés.`
-        );
-      } else if (code === 'auth/popup-closed-by-user') {
-        setAuthError(
-          'La fenêtre de connexion a été fermée avant la fin de l’opération. Veuillez réessayer.'
-        );
-      } else if (code === 'auth/popup-blocked') {
-        setAuthError(
-          'Le navigateur a bloqué la fenêtre contextuelle. Autorisez les pop-ups pour ce site puis réessayez.'
-        );
-      } else if (code === 'auth/cancelled-popup-request') {
-        setAuthError(null);
-      } else if (code === 'auth/network-request-failed') {
-        setAuthError('Erreur réseau lors de la connexion. Vérifiez votre accès Internet.');
-      } else {
-        setAuthError(
-          err instanceof Error
-            ? err.message
-            : 'Impossible de se connecter. Veuillez autoriser les fenêtres contextuelles.'
-        );
-      }
-      return null;
-    }
+    setTeacherAuthTab(tab);
+    setTeacherAuthModalOpen(true);
   }, []);
+
+  const closeTeacherAuthModal = useCallback(() => {
+    setTeacherAuthModalOpen(false);
+    setAuthError(null);
+  }, []);
+
+  const registerTeacherWithEmail = useCallback(
+    async (params: {
+      fullName: string;
+      email: string;
+      phone: string;
+      password: string;
+    }): Promise<{ ok: boolean; error?: string }> => {
+      setAuthError(null);
+      isRegisteringRef.current = true;
+      try {
+        const cleanName = params.fullName.trim();
+        const cleanEmail = params.email.trim().toLowerCase();
+        const cleanPhone = params.phone.trim();
+
+        const cred = await createUserWithEmailAndPassword(auth, cleanEmail, params.password);
+        await updateProfile(cred.user, { displayName: cleanName });
+        await ensureUserProfile({
+          uid: cred.user.uid,
+          displayName: cleanName,
+          email: cleanEmail,
+          phone: cleanPhone,
+          isBootstrappedAdmin: false,
+        });
+        // Déconnexion immédiate pour rediriger vers l'écran « Se connecter » pré-rempli
+        await signOut(auth);
+        setFirebaseUser(null);
+        setProfile(null);
+        setIsAdmin(false);
+        return { ok: true };
+      } catch (err) {
+        if (auth.currentUser) {
+          await signOut(auth).catch(() => undefined);
+        }
+        const message = mapFirebaseAuthError(err);
+        setAuthError(message);
+        return { ok: false, error: message };
+      } finally {
+        isRegisteringRef.current = false;
+      }
+    },
+    []
+  );
+
+  const loginTeacherWithEmail = useCallback(
+    async (params: {
+      email: string;
+      password: string;
+    }): Promise<{ ok: boolean; user?: User; error?: string }> => {
+      setAuthError(null);
+      try {
+        const cred = await signInWithEmailAndPassword(
+          auth,
+          params.email.trim().toLowerCase(),
+          params.password
+        );
+        return { ok: true, user: cred.user };
+      } catch (err) {
+        const message = mapFirebaseAuthError(err);
+        setAuthError(message);
+        return { ok: false, error: message };
+      }
+    },
+    []
+  );
 
   const logout = useCallback(async () => {
     await signOut(auth);
@@ -241,7 +341,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         authReady,
         authError,
         clearAuthError,
-        signInWithGoogle,
+        teacherAuthModalOpen,
+        teacherAuthTab,
+        openTeacherAuthModal,
+        closeTeacherAuthModal,
+        registerTeacherWithEmail,
+        loginTeacherWithEmail,
         logout,
         branding,
         refreshBranding,

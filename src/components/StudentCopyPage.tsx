@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, CheckCircle2, Clock, Download, FileText, RefreshCw } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Clock, Download, FileText } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { exportStudentCopyToPdf } from '../lib/exportUtils';
 import { fetchExamByCode, fetchSubmissionByTrackingCode } from '../lib/oemService';
@@ -49,8 +49,20 @@ export function StudentCopyPage({ trackingCode }: StudentCopyPageProps) {
 
   if (loading) {
     return (
-      <main className="flex-1 flex items-center justify-center py-20">
-        <RefreshCw className="w-7 h-7 animate-spin text-[var(--oem-purple-primary)]" />
+      <main className="flex-1 max-w-4xl mx-auto px-4 sm:px-6 py-8 w-full space-y-5">
+        <div className="bg-white border border-[var(--oem-border)] rounded-xl p-6 space-y-4">
+          <div className="h-6 w-2/3 rounded oem-skeleton" />
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-3">
+            <div className="h-10 rounded oem-skeleton" />
+            <div className="h-10 rounded oem-skeleton" />
+            <div className="h-10 rounded oem-skeleton" />
+            <div className="h-10 rounded oem-skeleton" />
+          </div>
+        </div>
+        <div className="bg-white border border-[var(--oem-border)] rounded-xl p-5 space-y-3">
+          <div className="h-5 w-1/2 rounded oem-skeleton" />
+          <div className="h-16 rounded-lg oem-skeleton" />
+        </div>
       </main>
     );
   }
@@ -129,7 +141,7 @@ export function StudentCopyPage({ trackingCode }: StudentCopyPageProps) {
             </div>
           </div>
 
-          <div className="text-right">
+          <div className="text-left sm:text-right">
             {resultsVisible ? (
               <div className="bg-[var(--oem-purple-soft)] border border-purple-200 rounded-xl px-4 py-2">
                 <div className="text-xs text-[var(--oem-purple-primary)] font-semibold">

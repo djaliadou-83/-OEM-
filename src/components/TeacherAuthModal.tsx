@@ -3,6 +3,7 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
+  Loader2,
   Lock,
   Mail,
   Phone,
@@ -286,8 +287,9 @@ export function TeacherAuthPanel({
             <button
               type="submit"
               disabled={submitting}
-              className="w-full py-2.5 px-4 rounded-lg bg-[var(--oem-purple-primary)] text-white text-sm font-bold hover:bg-[var(--oem-purple-deep)] transition-colors disabled:opacity-50"
+              className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 min-h-[44px] rounded-lg bg-[var(--oem-purple-primary)] text-white text-sm font-bold hover:bg-[var(--oem-purple-deep)] active:scale-[0.98] transition-all disabled:opacity-50"
             >
+              {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
               {submitting ? 'Connexion...' : 'Se connecter'}
             </button>
 
@@ -435,8 +437,9 @@ export function TeacherAuthPanel({
             <button
               type="submit"
               disabled={submitting}
-              className="w-full py-2.5 px-4 rounded-lg bg-[var(--oem-purple-primary)] text-white text-sm font-bold hover:bg-[var(--oem-purple-deep)] transition-colors disabled:opacity-50"
+              className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 min-h-[44px] rounded-lg bg-[var(--oem-purple-primary)] text-white text-sm font-bold hover:bg-[var(--oem-purple-deep)] active:scale-[0.98] transition-all disabled:opacity-50"
             >
+              {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
               {submitting ? 'Création du compte...' : 'Créer le compte'}
             </button>
 
@@ -468,8 +471,8 @@ export function TeacherAuthModal() {
   if (!teacherAuthModalOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-      <div className="max-w-md w-full my-auto">
+    <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-3.5 sm:p-4 overflow-y-auto overscroll-contain oem-backdrop-in">
+      <div className="max-w-md w-full my-auto max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-xl oem-modal-in">
         <TeacherAuthPanel
           initialTab={teacherAuthTab}
           onClose={closeTeacherAuthModal}

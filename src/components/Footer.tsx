@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Mail, X } from 'lucide-react';
+import { Loader2, Mail, X } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { submitContactMessage } from '../lib/oemService';
 import { OemLogo } from './OemLogo';
@@ -39,11 +39,11 @@ export function Footer() {
 
   return (
     <>
-      <footer className="bg-[var(--oem-dark)] text-white/85 border-t border-white/10 mt-auto">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
+      <footer className="bg-[var(--oem-dark)] text-white/85 border-t border-white/10 mt-auto pb-safe">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-6 flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4 text-center sm:text-left">
+          <div className="flex items-center gap-3 min-w-0">
             <OemLogo variant="dark" size="sm" />
-            <div className="text-xs sm:text-sm">
+            <div className="text-xs sm:text-sm truncate">
               <span className="font-semibold text-white">
                 {branding.platformName || 'OEM — Objectif Examens Mali'}
               </span>
@@ -54,7 +54,7 @@ export function Footer() {
             </div>
           </div>
 
-          <div className="flex items-center gap-6 text-xs text-white/75">
+          <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6 text-xs text-white/75">
             <button
               type="button"
               onClick={() => {
@@ -62,7 +62,7 @@ export function Footer() {
                 setError(null);
                 setContactOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 hover:text-[var(--oem-gold-bright)] transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 py-1.5 hover:text-[var(--oem-gold-bright)] transition-colors whitespace-nowrap"
             >
               <Mail className="w-3.5 h-3.5" />
               Contacter l’équipe OEM
@@ -73,8 +73,8 @@ export function Footer() {
       </footer>
 
       {contactOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl border border-[var(--oem-border)] max-w-md w-full p-6 shadow-xl">
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-3.5 sm:p-4 oem-backdrop-in">
+          <div className="bg-white rounded-xl border border-[var(--oem-border)] max-w-md w-full p-5 sm:p-6 shadow-xl oem-modal-in max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-bold text-[var(--oem-purple-deep)]">
                 Contacter l’équipe OEM
@@ -82,21 +82,22 @@ export function Footer() {
               <button
                 type="button"
                 onClick={() => setContactOpen(false)}
-                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100"
+                aria-label="Fermer"
+                className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 min-h-[40px] min-w-[40px] flex items-center justify-center"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {sent ? (
-              <div className="py-4 text-center">
+              <div className="py-4 text-center oem-fade-up">
                 <p className="text-sm font-medium text-emerald-700 mb-4">
                   Votre message a bien été enregistré. L’administration OEM vous répondra rapidement.
                 </p>
                 <button
                   type="button"
                   onClick={() => setContactOpen(false)}
-                  className="px-4 py-2 rounded-lg bg-[var(--oem-purple-primary)] text-white text-sm font-semibold"
+                  className="px-5 py-2.5 min-h-[44px] rounded-lg bg-[var(--oem-purple-primary)] text-white text-sm font-semibold active:scale-[0.98] transition-transform"
                 >
                   Fermer
                 </button>
@@ -113,7 +114,7 @@ export function Footer() {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Ex. : Moussa Diarra"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--oem-purple-secondary)]"
+                    className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[var(--oem-purple-secondary)]"
                   />
                 </div>
                 <div>
@@ -125,7 +126,7 @@ export function Footer() {
                     value={school}
                     onChange={(e) => setSchool(e.target.value)}
                     placeholder="Ex. : Lycée Askia Mohamed"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--oem-purple-secondary)]"
+                    className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[var(--oem-purple-secondary)]"
                   />
                 </div>
                 <div>
@@ -138,7 +139,7 @@ export function Footer() {
                     value={contact}
                     onChange={(e) => setContact(e.target.value)}
                     placeholder="Ex. : +223 70 00 00 00"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--oem-purple-secondary)]"
+                    className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[var(--oem-purple-secondary)]"
                   />
                 </div>
                 <div>
@@ -151,7 +152,7 @@ export function Footer() {
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
                     placeholder="Demande de compte établissement, assistance..."
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--oem-purple-secondary)]"
+                    className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[var(--oem-purple-secondary)]"
                   />
                 </div>
                 {error && <p className="text-xs text-red-600">{error}</p>}
@@ -159,15 +160,16 @@ export function Footer() {
                   <button
                     type="button"
                     onClick={() => setContactOpen(false)}
-                    className="px-4 py-2 rounded-lg border border-slate-200 text-sm font-medium text-slate-700"
+                    className="px-4 py-2.5 min-h-[44px] rounded-lg border border-slate-200 text-sm font-medium text-slate-700"
                   >
                     Annuler
                   </button>
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="px-4 py-2 rounded-lg bg-[var(--oem-purple-primary)] text-white text-sm font-semibold hover:bg-[var(--oem-purple-deep)] disabled:opacity-50"
+                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 min-h-[44px] rounded-lg bg-[var(--oem-purple-primary)] text-white text-sm font-semibold hover:bg-[var(--oem-purple-deep)] active:scale-[0.98] transition-all disabled:opacity-50"
                   >
+                    {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
                     {submitting ? 'Envoi...' : 'Envoyer'}
                   </button>
                 </div>

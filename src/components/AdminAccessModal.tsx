@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { KeyRound, ShieldCheck, X } from 'lucide-react';
+import { KeyRound, Loader2, ShieldCheck, X } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { verifyDevAdminCodeOnly } from '../lib/oemService';
 import { sha256Hex } from '../lib/utils';
@@ -97,8 +97,8 @@ export function AdminAccessModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white border border-[var(--oem-border)] rounded-xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3.5 sm:p-4 oem-backdrop-in">
+      <div className="bg-white border border-[var(--oem-border)] rounded-xl max-w-sm w-full p-5 sm:p-6 shadow-2xl space-y-4 oem-modal-in max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-[var(--oem-purple-deep)] font-bold text-base">
             <ShieldCheck className="w-5 h-5 text-[var(--oem-gold)]" />
@@ -148,15 +148,16 @@ export function AdminAccessModal() {
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700"
+              className="px-4 py-2.5 min-h-[44px] rounded-lg border border-slate-200 text-xs font-semibold text-slate-700"
             >
               Annuler
             </button>
             <button
               type="submit"
               disabled={loading || isLocked}
-              className="px-5 py-2 rounded-lg bg-[var(--oem-purple-primary)] text-white text-xs font-bold hover:bg-[var(--oem-purple-deep)] disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 min-h-[44px] rounded-lg bg-[var(--oem-purple-primary)] text-white text-xs font-bold hover:bg-[var(--oem-purple-deep)] active:scale-[0.98] transition-all disabled:opacity-50"
             >
+              {loading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
               {loading ? 'Vérification...' : isLocked ? `Patientez (${remainingSeconds}s)` : 'Accéder'}
             </button>
           </div>

@@ -299,37 +299,44 @@ export function AdminDashboard() {
     <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 py-8 w-full">
       <div className="flex flex-col lg:flex-row gap-6">
         {/* Sidebar de navigation */}
-        <aside className="lg:w-64 shrink-0">
-          <div className="bg-white border border-[var(--oem-border)] rounded-xl p-3 space-y-1">
-            <div className="px-3 py-2 text-xs font-bold text-[var(--oem-purple-primary)]">
+        <aside className="w-full lg:w-64 shrink-0">
+          <div className="bg-white border border-[var(--oem-border)] rounded-xl p-3 space-y-2">
+            <div className="px-2 py-1 text-xs font-bold text-[var(--oem-purple-primary)]">
               Administration Générale
             </div>
-            {navItems.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  setSelectedExamForView(null);
-                  setTab(item.id);
-                }}
-                className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors text-left ${
-                  tab === item.id
-                    ? 'bg-[var(--oem-purple-primary)] text-white'
-                    : 'text-[var(--oem-text-muted)] hover:bg-[var(--oem-purple-soft)] hover:text-[var(--oem-purple-deep)]'
-                }`}
-              >
-                {item.icon}
-                <span>{item.label}</span>
-              </button>
-            ))}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 gap-1.5">
+              {navItems.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedExamForView(null);
+                    setTab(item.id);
+                  }}
+                  className={`w-full flex items-center gap-2 px-3 py-2.5 min-h-[42px] rounded-lg text-xs sm:text-sm font-semibold transition-colors text-left ${
+                    tab === item.id
+                      ? 'bg-[var(--oem-purple-primary)] text-white'
+                      : 'text-[var(--oem-text-muted)] hover:bg-[var(--oem-purple-soft)] hover:text-[var(--oem-purple-deep)]'
+                  }`}
+                >
+                  <span className="shrink-0">{item.icon}</span>
+                  <span className="truncate">{item.label}</span>
+                </button>
+              ))}
+            </div>
           </div>
         </aside>
 
         {/* Zone principale */}
         <section className="flex-1 min-w-0 space-y-6">
           {loading && tab === 'overview' ? (
-            <div className="bg-white border border-[var(--oem-border)] rounded-xl p-12 text-center">
-              <RefreshCw className="w-6 h-6 animate-spin text-[var(--oem-purple-primary)] mx-auto" />
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4" aria-label="Chargement des indicateurs">
+              {[0, 1, 2, 3].map((idx) => (
+                <div key={idx} className="bg-white border border-[var(--oem-border)] rounded-xl p-5 space-y-2">
+                  <div className="h-3.5 w-24 rounded oem-skeleton" />
+                  <div className="h-8 w-16 rounded oem-skeleton" />
+                </div>
+              ))}
             </div>
           ) : null}
 
@@ -697,7 +704,8 @@ export function AdminDashboard() {
               </form>
 
               <div className="bg-white border border-[var(--oem-border)] rounded-xl overflow-hidden">
-                <table className="w-full text-left text-xs">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs min-w-[540px]">
                   <thead className="bg-slate-50 border-b border-[var(--oem-border)] text-slate-600">
                     <tr>
                       <th className="py-3 px-4 font-semibold">Établissement</th>
@@ -746,7 +754,8 @@ export function AdminDashboard() {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                  </table>
+                </div>
               </div>
             </div>
           )}
@@ -757,14 +766,14 @@ export function AdminDashboard() {
               {/* Classes */}
               <div className="bg-white border border-[var(--oem-border)] rounded-xl p-5 space-y-4">
                 <h2 className="text-base font-bold text-[var(--oem-purple-deep)]">Classes</h2>
-                <form onSubmit={handleAddClass} className="flex flex-wrap gap-2">
+                <form onSubmit={handleAddClass} className="flex flex-col sm:flex-row sm:flex-wrap gap-2">
                   <input
                     type="text"
                     required
                     value={className}
                     onChange={(e) => setClassName(e.target.value)}
                     placeholder="Ex. : TSE, 11e Sciences"
-                    className="flex-1 min-w-[140px] px-3 py-2 rounded-lg border border-[var(--oem-border)] text-xs"
+                    className="w-full sm:flex-1 sm:min-w-[140px] px-3 py-2 rounded-lg border border-[var(--oem-border)] text-base sm:text-xs"
                   />
                   <input
                     type="text"
@@ -772,11 +781,11 @@ export function AdminDashboard() {
                     value={classLevel}
                     onChange={(e) => setClassLevel(e.target.value)}
                     placeholder="Niveau (ex. : Terminale)"
-                    className="w-32 px-3 py-2 rounded-lg border border-[var(--oem-border)] text-xs"
+                    className="w-full sm:w-32 px-3 py-2 rounded-lg border border-[var(--oem-border)] text-base sm:text-xs"
                   />
                   <button
                     type="submit"
-                    className="px-3.5 py-2 rounded-lg bg-[var(--oem-purple-primary)] text-white text-xs font-bold"
+                    className="px-3.5 py-2 min-h-[40px] rounded-lg bg-[var(--oem-purple-primary)] text-white text-xs font-bold"
                   >
                     Ajouter
                   </button>
@@ -816,14 +825,14 @@ export function AdminDashboard() {
               {/* Matières */}
               <div className="bg-white border border-[var(--oem-border)] rounded-xl p-5 space-y-4">
                 <h2 className="text-base font-bold text-[var(--oem-purple-deep)]">Matières</h2>
-                <form onSubmit={handleAddSubject} className="flex flex-wrap gap-2">
+                <form onSubmit={handleAddSubject} className="flex flex-col sm:flex-row sm:flex-wrap gap-2">
                   <input
                     type="text"
                     required
                     value={subjectName}
                     onChange={(e) => setSubjectName(e.target.value)}
                     placeholder="Ex. : Mathématiques"
-                    className="flex-1 min-w-[140px] px-3 py-2 rounded-lg border border-[var(--oem-border)] text-xs"
+                    className="w-full sm:flex-1 sm:min-w-[140px] px-3 py-2 rounded-lg border border-[var(--oem-border)] text-base sm:text-xs"
                   />
                   <input
                     type="text"
@@ -831,11 +840,11 @@ export function AdminDashboard() {
                     value={subjectCode}
                     onChange={(e) => setSubjectCode(e.target.value.toUpperCase())}
                     placeholder="Code (MATH)"
-                    className="w-28 px-3 py-2 rounded-lg border border-[var(--oem-border)] font-mono text-xs uppercase"
+                    className="w-full sm:w-28 px-3 py-2 rounded-lg border border-[var(--oem-border)] font-mono text-base sm:text-xs uppercase"
                   />
                   <button
                     type="submit"
-                    className="px-3.5 py-2 rounded-lg bg-[var(--oem-purple-primary)] text-white text-xs font-bold"
+                    className="px-3.5 py-2 min-h-[40px] rounded-lg bg-[var(--oem-purple-primary)] text-white text-xs font-bold"
                   >
                     Ajouter
                   </button>
@@ -1132,7 +1141,7 @@ export function AdminDashboard() {
                   Définissez un nouveau code unique (minimum 8 caractères) pour accéder à la console
                   administrateur.
                 </p>
-                <div className="flex flex-wrap items-center gap-3">
+                <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3">
                   <input
                     type="password"
                     minLength={8}
@@ -1140,12 +1149,12 @@ export function AdminDashboard() {
                     value={newDevCode}
                     onChange={(e) => setNewDevCode(e.target.value)}
                     placeholder="Nouveau code unique..."
-                    className="flex-1 min-w-[220px] px-3.5 py-2 rounded-lg border border-[var(--oem-border)] font-mono text-sm"
+                    className="w-full sm:flex-1 sm:min-w-[220px] px-3.5 py-2.5 rounded-lg border border-[var(--oem-border)] font-mono text-base sm:text-sm"
                   />
                   <button
                     type="submit"
                     disabled={savingDevCode}
-                    className="px-5 py-2 rounded-lg bg-[var(--oem-gold)] text-white text-xs font-bold hover:bg-amber-700 disabled:opacity-50"
+                    className="px-5 py-2.5 min-h-[44px] rounded-lg bg-[var(--oem-gold)] text-white text-xs font-bold hover:bg-amber-700 disabled:opacity-50"
                   >
                     {savingDevCode ? 'Mise à jour...' : 'Mettre à jour le code'}
                   </button>

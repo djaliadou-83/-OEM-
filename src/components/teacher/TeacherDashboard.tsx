@@ -4,7 +4,6 @@ import {
   Edit3,
   FileCheck2,
   Plus,
-  RefreshCw,
   Share2,
   Trash2,
 } from 'lucide-react';
@@ -45,8 +44,17 @@ export function TeacherDashboard() {
 
   if (!authReady) {
     return (
-      <main className="flex-1 flex items-center justify-center py-20">
-        <RefreshCw className="w-7 h-7 animate-spin text-[var(--oem-purple-primary)]" />
+      <main className="flex-1 max-w-6xl mx-auto px-4 sm:px-6 py-8 w-full space-y-6">
+        <div className="h-8 w-64 rounded oem-skeleton" />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          {[0, 1].map((idx) => (
+            <div key={idx} className="bg-white border border-[var(--oem-border)] rounded-xl p-5 space-y-3">
+              <div className="h-4 w-32 rounded oem-skeleton" />
+              <div className="h-5 w-3/4 rounded oem-skeleton" />
+              <div className="h-10 rounded-lg oem-skeleton" />
+            </div>
+          ))}
+        </div>
       </main>
     );
   }
@@ -126,11 +134,24 @@ export function TeacherDashboard() {
           </div>
 
           {loading ? (
-            <div className="bg-white border border-[var(--oem-border)] rounded-xl p-12 text-center">
-              <RefreshCw className="w-6 h-6 animate-spin text-[var(--oem-purple-primary)] mx-auto" />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5" aria-label="Chargement des examens">
+              {[0, 1, 2, 3].map((idx) => (
+                <div
+                  key={idx}
+                  className="bg-white border border-[var(--oem-border)] rounded-xl p-5 space-y-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="h-4 w-24 rounded oem-skeleton" />
+                    <div className="h-4 w-16 rounded oem-skeleton" />
+                  </div>
+                  <div className="h-5 w-3/4 rounded oem-skeleton" />
+                  <div className="h-4 w-2/3 rounded oem-skeleton" />
+                  <div className="h-9 rounded-lg oem-skeleton mt-2" />
+                </div>
+              ))}
             </div>
           ) : exams.length === 0 ? (
-            <div className="bg-white border border-[var(--oem-border)] rounded-xl p-12 text-center space-y-4">
+            <div className="bg-white border border-[var(--oem-border)] rounded-xl p-10 sm:p-12 text-center space-y-4 oem-fade-up">
               <p className="text-sm text-[var(--oem-text-muted)]">
                 Vous n’avez encore créé aucun examen. Cliquez sur « Créer un examen » pour démarrer.
               </p>
@@ -140,14 +161,14 @@ export function TeacherDashboard() {
                   setSelectedExam(null);
                   setMode('edit');
                 }}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[var(--oem-gold)] text-white text-sm font-bold"
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 min-h-[44px] rounded-lg bg-[var(--oem-gold)] text-white text-sm font-bold active:scale-[0.98] transition-transform"
               >
                 <Plus className="w-4 h-4" />
                 Créer mon premier examen
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 oem-fade-up">
               {exams.map((exam) => {
                 const examUrl = `${window.location.origin}${window.location.pathname}#/exam/${exam.code}`;
                 const waUrl = `https://wa.me/?text=${encodeURIComponent(
@@ -156,7 +177,7 @@ export function TeacherDashboard() {
                 return (
                   <div
                     key={exam.code}
-                    className="bg-white border border-[var(--oem-border)] rounded-xl p-5 flex flex-col justify-between gap-4 hover:border-[var(--oem-purple-secondary)]/50 transition-colors"
+                    className="bg-white border border-[var(--oem-border)] rounded-xl p-5 flex flex-col justify-between gap-4 hover:shadow-md hover:border-[var(--oem-purple-secondary)]/50 transition-all duration-200 min-w-0"
                   >
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-2 text-xs">

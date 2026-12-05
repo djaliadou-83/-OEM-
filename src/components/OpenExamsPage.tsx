@@ -69,32 +69,47 @@ export function OpenExamsPage() {
       </div>
 
       {loading ? (
-        <div className="bg-white border border-[var(--oem-border)] rounded-xl p-12 text-center">
-          <RefreshCw className="w-6 h-6 animate-spin text-[var(--oem-purple-primary)] mx-auto" />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4" aria-label="Chargement des examens">
+          {[0, 1, 2, 3].map((idx) => (
+            <div
+              key={idx}
+              className="bg-white border border-[var(--oem-border)] rounded-xl p-5 space-y-3"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div className="h-4 w-24 rounded oem-skeleton" />
+                <div className="h-4 w-32 rounded oem-skeleton" />
+              </div>
+              <div className="h-5 w-3/4 rounded oem-skeleton" />
+              <div className="h-4 w-1/2 rounded oem-skeleton" />
+              <div className="flex justify-end pt-2">
+                <div className="h-10 w-28 rounded-lg oem-skeleton" />
+              </div>
+            </div>
+          ))}
         </div>
       ) : filtered.length === 0 ? (
-        <div className="bg-white border border-[var(--oem-border)] rounded-xl p-10 text-center text-sm text-[var(--oem-text-muted)]">
+        <div className="bg-white border border-[var(--oem-border)] rounded-xl p-10 text-center text-sm text-[var(--oem-text-muted)] oem-fade-up">
           Aucun examen ouvert trouvé pour le moment.
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 oem-fade-up">
           {filtered.map((ex) => (
             <div
               key={ex.code}
-              className="bg-white border border-[var(--oem-border)] rounded-xl p-5 flex flex-col justify-between gap-4"
+              className="bg-white border border-[var(--oem-border)] rounded-xl p-5 flex flex-col justify-between gap-4 hover:shadow-md hover:border-[var(--oem-purple-secondary)]/40 transition-all duration-200"
             >
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
+              <div className="space-y-1.5 min-w-0">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span className="font-mono font-bold text-[var(--oem-purple-primary)]">
                     {ex.code}
                   </span>
-                  <span className="text-[var(--oem-text-muted)]">
+                  <span className="text-[var(--oem-text-muted)] truncate">
                     {ex.subject} · {ex.className}
                   </span>
                 </div>
                 <h2 className="text-base font-bold text-[var(--oem-purple-deep)]">{ex.title}</h2>
                 <div className="flex items-center gap-1.5 text-xs text-[var(--oem-text-muted)]">
-                  <Clock className="w-3.5 h-3.5" />
+                  <Clock className="w-3.5 h-3.5 shrink-0" />
                   <span>
                     {ex.durationMinutes} min · Clôture : {formatFrenchDate(ex.endAt?.toDate())}
                   </span>
@@ -105,7 +120,7 @@ export function OpenExamsPage() {
                 <button
                   type="button"
                   onClick={() => navigate(`/exam/${ex.code}`)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--oem-purple-primary)] text-white text-xs font-bold hover:bg-[var(--oem-purple-deep)]"
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[44px] rounded-lg bg-[var(--oem-purple-primary)] text-white text-xs font-bold hover:bg-[var(--oem-purple-deep)] active:scale-[0.98] transition-all"
                 >
                   Participer
                   <ArrowRight className="w-3.5 h-3.5" />

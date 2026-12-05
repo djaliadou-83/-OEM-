@@ -4,7 +4,8 @@ import { useApp } from '../contexts/AppContext';
 import { OemLogo } from './OemLogo';
 
 export function Header() {
-  const { route, navigate, firebaseUser, profile, signInWithGoogle, logout } = useApp();
+  const { route, navigate, firebaseUser, profile, signInWithGoogle, logout, authError, clearAuthError } =
+    useApp();
   const [helpOpen, setHelpOpen] = useState(false);
 
   return (
@@ -95,6 +96,22 @@ export function Header() {
           </div>
         </div>
       </header>
+
+      {authError && route.page !== 'home' && route.page !== 'teacher' && (
+        <div className="bg-red-50 border-b border-red-200 px-4 py-2.5">
+          <div className="max-w-6xl mx-auto flex items-center justify-between gap-3 text-xs text-red-700">
+            <span>{authError}</span>
+            <button
+              type="button"
+              onClick={clearAuthError}
+              aria-label="Fermer l’alerte"
+              className="p-1 rounded hover:bg-red-100 shrink-0"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {helpOpen && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">

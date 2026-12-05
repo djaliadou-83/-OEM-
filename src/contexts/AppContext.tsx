@@ -50,6 +50,7 @@ interface AppContextValue {
   refreshAdminRole: () => Promise<boolean>;
   authReady: boolean;
   authError: string | null;
+  clearAuthError: () => void;
   signInWithGoogle: () => Promise<User | null>;
   logout: () => Promise<void>;
   branding: BrandingSettings;
@@ -178,17 +179,44 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return res.isAdmin;
   }, []);
 
+  const clearAuthError = useCallback(() => {
+    setAuthError(null);
+  }, []);
+
   const signInWithGoogle = useCallback(async (): Promise<User | null> => {
     setAuthError(null);
     try {
       const cred = await signInWithPopup(auth, googleProvider);
       return cred.user;
     } catch (err) {
-      setAuthError(
-        err instanceof Error
-          ? err.message
-          : 'Impossible de se connecter avec Google. Veuillez autoriser la fenêtre contextuelle.'
-      );
+      const code = typeof err === 'object' && err !== null && 'code' in err
+        ? String((err as { code?: unknown }).code)
+        : '';
+      const host = typeof window !== 'undefined' ? window.location.hostname : '';
+
+      if (code === 'auth/unauthorized-domain') {
+        setAuthError(
+          `Domaine non autorisé (${host}). Ajoutez « ${host} » dans Firebase Console → Authentication → Paramètres → Domaines autorisés.`
+        );
+      } else if (code === 'auth/popup-closed-by-user') {
+        setAuthError(
+          'La fenêtre de connexion a été fermée avant la fin de l’opération. Veuillez réessayer.'
+        );
+      } else if (code === 'auth/popup-blocked') {
+        setAuthError(
+          'Le navigateur a bloqué la fenêtre contextuelle. Autorisez les pop-ups pour ce site puis réessayez.'
+        );
+      } else if (code === 'auth/cancelled-popup-request') {
+        setAuthError(null);
+      } else if (code === 'auth/network-request-failed') {
+        setAuthError('Erreur réseau lors de la connexion. Vérifiez votre accès Internet.');
+      } else {
+        setAuthError(
+          err instanceof Error
+            ? err.message
+            : 'Impossible de se connecter. Veuillez autoriser les fenêtres contextuelles.'
+        );
+      }
       return null;
     }
   }, []);
@@ -212,6 +240,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         refreshAdminRole,
         authReady,
         authError,
+        clearAuthError,
         signInWithGoogle,
         logout,
         branding,

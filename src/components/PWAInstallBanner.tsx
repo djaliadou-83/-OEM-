@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Download, Share, Smartphone, X } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
+import { usePWAManifestSync } from '../lib/usePWAManifestSync';
 import { OemLogo } from './OemLogo';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -10,6 +11,8 @@ interface BeforeInstallPromptEvent extends Event {
 
 export function PWAInstallBanner() {
   const { branding } = useApp();
+  usePWAManifestSync(branding);
+
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalled, setIsInstalled] = useState(false);
   const [isIOS, setIsIOS] = useState(false);

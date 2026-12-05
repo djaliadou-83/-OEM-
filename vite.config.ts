@@ -56,16 +56,11 @@ function loadFirebaseClientConfig(): ClientFirebaseConfig {
   };
 }
 
-function computeSriSha384(filePath: string): string {
-  const digest = crypto.createHash('sha384').update(fs.readFileSync(filePath)).digest('base64');
-  return `sha384-${digest}`;
-}
-
 export default defineConfig(({ command }) => {
   const clientCfg = loadFirebaseClientConfig();
-  if (command === 'build' && !clientCfg.apiKey) {
-    console.warn(
-      'Configuration Firebase manquante : définissez FIREBASE_CONFIG_JSON ou VITE_FIREBASE_* dans les secrets GitHub.'
+  if (command === 'build' && (!clientCfg.apiKey || !clientCfg.projectId)) {
+    throw new Error(
+      'Configuration Firebase manquante pour le build : vérifiez la présence de firebase-applet-config.json ou des secrets FIREBASE_CONFIG_JSON / VITE_FIREBASE_*.'
     );
   }
 
@@ -108,7 +103,7 @@ export default defineConfig(({ command }) => {
 
           let html = fs.readFileSync(indexHtmlPath, 'utf8');
 
-          // Inline minified CSS inside index.html so Ctrl+U renders dense compiled output and saves 1 RTT
+          // Inline minified CSS inside index.html so Ctrl+U renders dense compiled output
           html = html.replace(
             /<link\b[^>]*rel=["']stylesheet["'][^>]*href=["'](\.\/assets\/[^"']+\.css)["'][^>]*>/gi,
             (match, relHref: string) => {
@@ -116,51 +111,17 @@ export default defineConfig(({ command }) => {
               if (!fs.existsSync(cssPath)) {
                 return match;
               }
-              const cssText = fs.readFileSync(cssPath, 'utf8').trim();
+              const cssText = fs.readFileSync(cssPath, 'utf8').replace(/\r?\n|\r/g, '').trim();
               fs.rmSync(cssPath, { force: true });
               return `<style>${cssText}</style>`;
             }
           );
 
-          // Add genuine SHA-384 Subresource Integrity hashes to built module scripts & preloads
-          html = html.replace(
-            /<script\b([^>]*\bsrc=["'](\.\/assets\/[^"']+\.js)["'][^>]*)><\/script>/gi,
-            (match, attrs: string, relSrc: string) => {
-              const jsPath = path.resolve(distDir, relSrc.replace(/^\.\//, ''));
-              if (!fs.existsSync(jsPath)) {
-                return match;
-              }
-              const sri = computeSriSha384(jsPath);
-              const cleanAttrs = attrs
-                .replace(/\bintegrity=["'][^"']*["']/gi, '')
-                .replace(/\bcrossorigin(?:=["'][^"']*["'])?/gi, '')
-                .trim();
-              return `<script ${cleanAttrs} crossorigin="anonymous" integrity="${sri}"></script>`;
-            }
-          );
-
-          html = html.replace(
-            /<link\b([^>]*\brel=["']modulepreload["'][^>]*\bhref=["'](\.\/assets\/[^"']+\.js)["'][^>]*)>/gi,
-            (match, attrs: string, relHref: string) => {
-              const jsPath = path.resolve(distDir, relHref.replace(/^\.\//, ''));
-              if (!fs.existsSync(jsPath)) {
-                return match;
-              }
-              const sri = computeSriSha384(jsPath);
-              const cleanAttrs = attrs
-                .replace(/\bintegrity=["'][^"']*["']/gi, '')
-                .replace(/\bcrossorigin(?:=["'][^"']*["'])?/gi, '')
-                .trim();
-              return `<link ${cleanAttrs} crossorigin="anonymous" integrity="${sri}">`;
-            }
-          );
-
-          // Collapse all formatting/comments into a single dense production line
+          // Strip HTML comments and inter-tag whitespace for a compact single-line index.html
           html = html
             .replace(/<!--[\s\S]*?-->/g, '')
             .replace(/\r?\n|\r/g, '')
             .replace(/>\s+</g, '><')
-            .replace(/\s{2,}/g, ' ')
             .trim();
 
           fs.writeFileSync(indexHtmlPath, html, 'utf8');
@@ -176,17 +137,6 @@ export default defineConfig(({ command }) => {
           chunkFileNames: 'assets/_0x[hash].js',
           entryFileNames: 'assets/_0x[hash].js',
           assetFileNames: 'assets/_0x[hash].[ext]',
-          manualChunks(id: string) {
-            if (!id.includes('node_modules')) return undefined;
-            if (id.includes('firebase')) return 'fb';
-            if (id.includes('jspdf') || id.includes('html2canvas') || id.includes('dompurify')) {
-              return 'doc';
-            }
-            if (id.includes('write-excel-file')) return 'xls';
-            if (id.includes('lucide-react')) return 'ico';
-            if (id.includes('react')) return 'core';
-            return 'lib';
-          },
         },
       },
     },

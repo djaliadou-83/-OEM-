@@ -7,5 +7,5 @@ coverage/
 .env*
 !.env.example
 public/assets/aistudio/
-firebase-applet-config.json
+
 

@@ -161,13 +161,14 @@ service cloud.firestore {
     }
 
     function isValidBrandingSetting(data) {
-      return data.keys().hasAll(['platformName', 'tagline', 'logoLight', 'logoDark', 'favicon', 'updatedBy', 'updatedAt'])
-        && data.keys().hasOnly(['platformName', 'tagline', 'logoLight', 'logoDark', 'favicon', 'updatedBy', 'updatedAt'])
+      return data.keys().hasAll(['platformName', 'tagline', 'logoLight', 'logoDark', 'favicon', 'mobileLogo', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['platformName', 'tagline', 'logoLight', 'logoDark', 'favicon', 'mobileLogo', 'updatedBy', 'updatedAt'])
         && data.platformName is string && data.platformName.size() >= 1 && data.platformName.size() <= 100
         && data.tagline is string && data.tagline.size() <= 250
         && data.logoLight is string && data.logoLight.size() <= 250000
         && data.logoDark is string && data.logoDark.size() <= 250000
         && data.favicon is string && data.favicon.size() <= 100000
+        && data.mobileLogo is string && data.mobileLogo.size() <= 250000
         && isValidId(data.updatedBy)
         && data.updatedAt is timestamp;
     }

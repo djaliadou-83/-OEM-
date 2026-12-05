@@ -61,6 +61,7 @@ export interface BrandingSettings {
   logoLight: string;
   logoDark: string;
   favicon: string;
+  mobileLogo: string;
   updatedBy: string;
   updatedAt?: Timestamp;
 }

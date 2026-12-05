@@ -16,7 +16,7 @@ function AppRouter() {
   const { route, authReady } = useApp();
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[var(--oem-canvas)] w-full max-w-full overflow-x-clip">
+    <div className="min-h-dvh flex flex-col bg-[var(--oem-canvas)] w-full max-w-full overflow-x-clip pt-[env(safe-area-inset-top,0px)]">
       {!authReady && (
         <div
           aria-hidden="true"

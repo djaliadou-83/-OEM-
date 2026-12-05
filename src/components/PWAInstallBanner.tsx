@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Download, Share, Smartphone, X } from 'lucide-react';
+import { useApp } from '../contexts/AppContext';
 import { OemLogo } from './OemLogo';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -8,6 +9,7 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 export function PWAInstallBanner() {
+  const { branding } = useApp();
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalled, setIsInstalled] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
@@ -61,12 +63,18 @@ export function PWAInstallBanner() {
   const showBanner = deferredPrompt !== null || isIOS;
   if (!showBanner) return null;
 
+  const mobileLogoSrc = branding.mobileLogo || branding.logoLight;
+
   return (
     <>
       <aside aria-label="Installation de l'application" className="bg-gradient-to-r from-[var(--oem-purple-primary)] to-[var(--oem-purple-deep)] text-white px-3.5 py-2.5 text-xs sm:text-sm font-medium shadow-md flex items-center justify-between gap-3 z-25 relative">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-white/10 p-1 flex items-center justify-center shrink-0">
-            <OemLogo variant="dark" size="sm" />
+          <div className="w-9 h-9 rounded-xl bg-white/10 p-1 flex items-center justify-center shrink-0 overflow-hidden shadow-xs">
+            {mobileLogoSrc ? (
+              <img src={mobileLogoSrc} alt="Logo mobile" className="w-full h-full object-contain" />
+            ) : (
+              <OemLogo variant="dark" size="sm" />
+            )}
           </div>
           <div className="truncate">
             <span className="font-bold">Installer OEM Mali</span> sur votre écran d'accueil pour y accéder comme une vraie application.

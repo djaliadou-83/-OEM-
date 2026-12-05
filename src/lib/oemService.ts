@@ -397,6 +397,7 @@ export const DEFAULT_BRANDING: BrandingSettings = {
   logoLight: '',
   logoDark: '',
   favicon: '',
+  mobileLogo: '',
   updatedBy: '',
 };
 
@@ -426,6 +427,7 @@ export async function saveBrandingSettings(
       logoLight: settings.logoLight,
       logoDark: settings.logoDark,
       favicon: settings.favicon,
+      mobileLogo: settings.mobileLogo,
       updatedBy: effectiveActor,
       updatedAt: serverTimestamp(),
     });

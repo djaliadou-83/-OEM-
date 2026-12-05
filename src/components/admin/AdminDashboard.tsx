@@ -13,6 +13,7 @@ import {
   Settings,
   Shield,
   ShieldAlert,
+  Smartphone,
   Upload,
   Users,
 } from 'lucide-react';
@@ -107,6 +108,7 @@ export function AdminDashboard() {
   const [logoLight, setLogoLight] = useState(branding.logoLight);
   const [logoDark, setLogoDark] = useState(branding.logoDark);
   const [favicon, setFavicon] = useState(branding.favicon);
+  const [mobileLogo, setMobileLogo] = useState(branding.mobileLogo);
   const [savingBranding, setSavingBranding] = useState(false);
   const [brandingSavedMsg, setBrandingSavedMsg] = useState(false);
 
@@ -133,6 +135,7 @@ export function AdminDashboard() {
     setLogoLight(branding.logoLight);
     setLogoDark(branding.logoDark);
     setFavicon(branding.favicon);
+    setMobileLogo(branding.mobileLogo);
   }, [branding]);
 
   const hasAccess = Boolean(adminCodeHash) || isAdmin;
@@ -227,7 +230,7 @@ export function AdminDashboard() {
     setBrandingSavedMsg(false);
     try {
       await saveBrandingSettings(
-        { platformName, tagline, logoLight, logoDark, favicon },
+        { platformName, tagline, logoLight, logoDark, favicon, mobileLogo },
         actorId,
         actorName,
         adminCodeHash
@@ -632,6 +635,60 @@ export function AdminDashboard() {
                       </button>
                     )}
                   </div>
+                </div>
+              </div>
+
+              {/* Logo Mobile & iPhone Home Screen (PWA) */}
+              <div className="border border-[var(--oem-border)] rounded-xl p-4 space-y-3 mt-4 bg-purple-50/40">
+                <div className="flex items-center gap-2">
+                  <Smartphone className="w-5 h-5 text-[var(--oem-purple-primary)]" />
+                  <div className="text-xs font-bold text-[var(--oem-purple-deep)]">
+                    Logo d'accueil mobile & iPhone (PWA / Écran d'accueil)
+                  </div>
+                </div>
+                <p className="text-xs text-slate-600">
+                  Importez le logo officiel qui apparaîtra lorsque les utilisateurs installeront l'application sur leur smartphone (Android et iPhone).
+                </p>
+                <div className="h-32 rounded-lg bg-white border border-dashed border-[var(--oem-purple-primary)]/40 flex items-center justify-center p-3 shadow-xs">
+                  {mobileLogo ? (
+                    <img src={mobileLogo} alt="Aperçu logo mobile" className="max-h-24 object-contain rounded-xl" />
+                  ) : (
+                    <div className="text-center text-xs text-[var(--oem-purple-primary)] font-medium">
+                      <Smartphone className="w-6 h-6 mx-auto mb-1 opacity-70" />
+                      Utilise le logo principal par défaut (ou importer un logo dédié mobile / iPhone)
+                    </div>
+                  )}
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--oem-purple-primary)] text-white text-xs font-bold cursor-pointer shadow-xs hover:bg-[var(--oem-purple-deep)] transition">
+                    <Upload className="w-3.5 h-3.5" />
+                    Importer le logo mobile / iPhone
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const url = await compressImageToDataUrl(file, {
+                          maxWidth: 512,
+                          maxHeight: 512,
+                          maxBytes: 180000,
+                          preserveTransparency: true,
+                        });
+                        setMobileLogo(url);
+                      }}
+                    />
+                  </label>
+                  {mobileLogo && (
+                    <button
+                      type="button"
+                      onClick={() => setMobileLogo('')}
+                      className="text-xs text-red-600 hover:underline font-semibold"
+                    >
+                      Retirer le logo mobile
+                    </button>
+                  )}
                 </div>
               </div>
 

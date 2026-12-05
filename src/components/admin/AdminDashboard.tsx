@@ -1,0 +1,1185 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  Activity,
+  BarChart3,
+  BookOpen,
+  Building2,
+  CheckCircle2,
+  FileText,
+  Image as ImageIcon,
+  Palette,
+  RefreshCw,
+  Save,
+  Settings,
+  Shield,
+  ShieldAlert,
+  Upload,
+  Users,
+} from 'lucide-react';
+import { useApp } from '../../contexts/AppContext';
+import {
+  DEFAULT_PLATFORM_SETTINGS,
+  fetchActiveClasses,
+  fetchActiveSchools,
+  fetchActiveSubjects,
+  fetchActivityLogs,
+  fetchAdminDashboardMetrics,
+  fetchAllAdmins,
+  fetchAllClassesAdmin,
+  fetchAllExamsAdmin,
+  fetchAllSchoolsAdmin,
+  fetchAllSubjectsAdmin,
+  fetchAllUsersAdmin,
+  fetchContactMessagesAdmin,
+  fetchPlatformSettings,
+  fetchPublishedExams,
+  markContactMessageHandled,
+  saveBrandingSettings,
+  savePlatformSettings,
+  saveSchool,
+  saveSchoolClass,
+  saveSubject,
+  toggleAdminRole,
+  updateAdminGateCodeHash,
+  updateUserStatusAdmin,
+} from '../../lib/oemService';
+import { compressImageToDataUrl, formatFrenchDate, sha256Hex } from '../../lib/utils';
+import {
+  ActivityLog,
+  ContactMessage,
+  Exam,
+  PlatformSettings,
+  School,
+  SchoolClass,
+  SchoolType,
+  Subject,
+  UserProfile,
+} from '../../types/oem';
+import { ExamGradingView } from '../teacher/ExamGradingView';
+
+type AdminTab =
+  | 'overview'
+  | 'branding'
+  | 'schools'
+  | 'catalogs'
+  | 'users'
+  | 'exams'
+  | 'settings';
+
+export function AdminDashboard() {
+  const {
+    firebaseUser,
+    profile,
+    isAdmin,
+    adminCodeHash,
+    setAdminCodeHash,
+    authReady,
+    branding,
+    refreshBranding,
+    navigate,
+  } = useApp();
+
+  const [tab, setTab] = useState<AdminTab>('branding');
+  const [loading, setLoading] = useState(true);
+  const [newDevCode, setNewDevCode] = useState('');
+  const [savingDevCode, setSavingDevCode] = useState(false);
+  const [devCodeSavedMsg, setDevCodeSavedMsg] = useState(false);
+
+  const [metrics, setMetrics] = useState({
+    totalExams: 0,
+    totalSubmissions: 0,
+    totalSchools: 0,
+    totalTeachers: 0,
+  });
+  const [schools, setSchools] = useState<School[]>([]);
+  const [classes, setClasses] = useState<SchoolClass[]>([]);
+  const [subjects, setSubjects] = useState<Subject[]>([]);
+  const [users, setUsers] = useState<UserProfile[]>([]);
+  const [adminIds, setAdminIds] = useState<string[]>([]);
+  const [exams, setExams] = useState<Exam[]>([]);
+  const [logs, setLogs] = useState<ActivityLog[]>([]);
+  const [messages, setMessages] = useState<ContactMessage[]>([]);
+  const [selectedExamForView, setSelectedExamForView] = useState<Exam | null>(null);
+
+  // Identité visuelle form
+  const [platformName, setPlatformName] = useState(branding.platformName);
+  const [tagline, setTagline] = useState(branding.tagline);
+  const [logoLight, setLogoLight] = useState(branding.logoLight);
+  const [logoDark, setLogoDark] = useState(branding.logoDark);
+  const [favicon, setFavicon] = useState(branding.favicon);
+  const [savingBranding, setSavingBranding] = useState(false);
+  const [brandingSavedMsg, setBrandingSavedMsg] = useState(false);
+
+  // Platform settings form
+  const [platformSettings, setPlatformSettings] = useState<PlatformSettings>(
+    DEFAULT_PLATFORM_SETTINGS
+  );
+  const [savingSettings, setSavingSettings] = useState(false);
+
+  // School form
+  const [schoolName, setSchoolName] = useState('');
+  const [schoolCity, setSchoolCity] = useState('Bamako');
+  const [schoolType, setSchoolType] = useState<SchoolType>('Lycée');
+
+  // Class & Subject forms
+  const [className, setClassName] = useState('');
+  const [classLevel, setClassLevel] = useState('Lycée');
+  const [subjectName, setSubjectName] = useState('');
+  const [subjectCode, setSubjectCode] = useState('');
+
+  useEffect(() => {
+    setPlatformName(branding.platformName);
+    setTagline(branding.tagline);
+    setLogoLight(branding.logoLight);
+    setLogoDark(branding.logoDark);
+    setFavicon(branding.favicon);
+  }, [branding]);
+
+  const hasAccess = Boolean(adminCodeHash) || isAdmin;
+
+  const loadAdminData = useCallback(async () => {
+    if (!hasAccess) return;
+    setLoading(true);
+    try {
+      const [m, sch, cls, sub, exm, plat] = await Promise.all([
+        fetchAdminDashboardMetrics().catch(() => ({
+          totalExams: 0,
+          totalSubmissions: 0,
+          totalSchools: 0,
+          totalTeachers: 0,
+        })),
+        isAdmin ? fetchAllSchoolsAdmin().catch(() => []) : fetchActiveSchools().catch(() => []),
+        isAdmin ? fetchAllClassesAdmin().catch(() => []) : fetchActiveClasses().catch(() => []),
+        isAdmin ? fetchAllSubjectsAdmin().catch(() => []) : fetchActiveSubjects().catch(() => []),
+        isAdmin ? fetchAllExamsAdmin().catch(() => []) : fetchPublishedExams().catch(() => []),
+        fetchPlatformSettings().catch(() => DEFAULT_PLATFORM_SETTINGS),
+      ]);
+      setMetrics(m);
+      setSchools(sch);
+      setClasses(cls);
+      setSubjects(sub);
+      setExams(exm);
+      setPlatformSettings(plat);
+
+      if (isAdmin) {
+        const [usr, adm, lgs, msgs] = await Promise.all([
+          fetchAllUsersAdmin().catch(() => []),
+          fetchAllAdmins().catch(() => []),
+          fetchActivityLogs(60).catch(() => []),
+          fetchContactMessagesAdmin().catch(() => []),
+        ]);
+        setUsers(usr);
+        setAdminIds(adm);
+        setLogs(lgs);
+        setMessages(msgs);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [hasAccess, isAdmin]);
+
+  useEffect(() => {
+    if (authReady && hasAccess) {
+      void loadAdminData();
+    } else if (authReady) {
+      setLoading(false);
+    }
+  }, [authReady, hasAccess, loadAdminData]);
+
+  if (!authReady) {
+    return (
+      <main className="flex-1 flex items-center justify-center py-20">
+        <RefreshCw className="w-7 h-7 animate-spin text-[var(--oem-purple-primary)]" />
+      </main>
+    );
+  }
+
+  if (!hasAccess) {
+    return (
+      <main className="flex-1 max-w-lg mx-auto px-4 py-16 w-full">
+        <div className="bg-white border border-[var(--oem-border)] rounded-xl p-8 text-center space-y-4">
+          <ShieldAlert className="w-10 h-10 text-amber-600 mx-auto" />
+          <h1 className="text-lg font-bold text-[var(--oem-purple-deep)]">
+            Console Administrateur verrouillée
+          </h1>
+          <p className="text-sm text-[var(--oem-text-muted)]">
+            Cette console est réservée aux développeurs et au créateur de la plateforme. Utilisez
+            le raccourci clavier <kbd className="px-1.5 py-0.5 rounded bg-slate-100 border font-mono text-xs">Ctrl + Alt + A</kbd> et saisissez votre code unique d’accès.
+          </p>
+          <button
+            type="button"
+            onClick={() => navigate('/')}
+            className="px-5 py-2.5 rounded-lg bg-[var(--oem-purple-primary)] text-white text-sm font-semibold"
+          >
+            Retour à l’accueil
+          </button>
+        </div>
+      </main>
+    );
+  }
+
+  const actorId = firebaseUser?.uid || 'dev_admin';
+  const actorName = profile?.displayName || firebaseUser?.displayName || 'Développeur OEM';
+
+  const handleSaveBranding = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingBranding(true);
+    setBrandingSavedMsg(false);
+    try {
+      await saveBrandingSettings(
+        { platformName, tagline, logoLight, logoDark, favicon },
+        actorId,
+        actorName,
+        adminCodeHash
+      );
+      await refreshBranding();
+      setBrandingSavedMsg(true);
+    } finally {
+      setSavingBranding(false);
+    }
+  };
+
+  const handleAddSchool = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!schoolName.trim() || !schoolCity.trim()) return;
+    await saveSchool(
+      { name: schoolName, city: schoolCity, type: schoolType, active: true },
+      actorId,
+      actorName,
+      undefined,
+      undefined,
+      adminCodeHash
+    );
+    setSchoolName('');
+    await loadAdminData();
+  };
+
+  const handleAddClass = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!className.trim()) return;
+    await saveSchoolClass(
+      { name: className, level: classLevel, active: true },
+      actorId,
+      actorName,
+      undefined,
+      undefined,
+      adminCodeHash
+    );
+    setClassName('');
+    await loadAdminData();
+  };
+
+  const handleAddSubject = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!subjectName.trim() || !subjectCode.trim()) return;
+    await saveSubject(
+      { name: subjectName, code: subjectCode, active: true },
+      actorId,
+      actorName,
+      undefined,
+      undefined,
+      adminCodeHash
+    );
+    setSubjectName('');
+    setSubjectCode('');
+    await loadAdminData();
+  };
+
+  const navItems: { id: AdminTab; label: string; icon: React.ReactNode }[] = [
+    { id: 'overview', label: 'Vue d’ensemble', icon: <BarChart3 className="w-4 h-4" /> },
+    { id: 'branding', label: 'Identité visuelle', icon: <Palette className="w-4 h-4" /> },
+    { id: 'schools', label: 'Établissements', icon: <Building2 className="w-4 h-4" /> },
+    { id: 'catalogs', label: 'Classes & Matières', icon: <BookOpen className="w-4 h-4" /> },
+    { id: 'users', label: 'Enseignants & Rôles', icon: <Users className="w-4 h-4" /> },
+    { id: 'exams', label: 'Examens & Résultats', icon: <FileText className="w-4 h-4" /> },
+    { id: 'settings', label: 'Paramètres & Journaux', icon: <Settings className="w-4 h-4" /> },
+  ];
+
+  return (
+    <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 py-8 w-full">
+      <div className="flex flex-col lg:flex-row gap-6">
+        {/* Sidebar de navigation */}
+        <aside className="lg:w-64 shrink-0">
+          <div className="bg-white border border-[var(--oem-border)] rounded-xl p-3 space-y-1">
+            <div className="px-3 py-2 text-xs font-bold text-[var(--oem-purple-primary)]">
+              Administration Générale
+            </div>
+            {navItems.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setSelectedExamForView(null);
+                  setTab(item.id);
+                }}
+                className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors text-left ${
+                  tab === item.id
+                    ? 'bg-[var(--oem-purple-primary)] text-white'
+                    : 'text-[var(--oem-text-muted)] hover:bg-[var(--oem-purple-soft)] hover:text-[var(--oem-purple-deep)]'
+                }`}
+              >
+                {item.icon}
+                <span>{item.label}</span>
+              </button>
+            ))}
+          </div>
+        </aside>
+
+        {/* Zone principale */}
+        <section className="flex-1 min-w-0 space-y-6">
+          {loading && tab === 'overview' ? (
+            <div className="bg-white border border-[var(--oem-border)] rounded-xl p-12 text-center">
+              <RefreshCw className="w-6 h-6 animate-spin text-[var(--oem-purple-primary)] mx-auto" />
+            </div>
+          ) : null}
+
+          {tab === 'overview' && !loading && (
+            <div className="space-y-6">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div className="bg-white border border-[var(--oem-border)] rounded-xl p-5">
+                  <div className="text-xs text-[var(--oem-text-muted)]">Examens créés</div>
+                  <div className="text-2xl font-mono font-extrabold text-[var(--oem-purple-deep)] mt-1 tabular-nums">
+                    {metrics.totalExams}
+                  </div>
+                </div>
+                <div className="bg-white border border-[var(--oem-border)] rounded-xl p-5">
+                  <div className="text-xs text-[var(--oem-text-muted)]">Copies enregistrées</div>
+                  <div className="text-2xl font-mono font-extrabold text-[var(--oem-purple-deep)] mt-1 tabular-nums">
+                    {metrics.totalSubmissions}
+                  </div>
+                </div>
+                <div className="bg-white border border-[var(--oem-border)] rounded-xl p-5">
+                  <div className="text-xs text-[var(--oem-text-muted)]">Établissements</div>
+                  <div className="text-2xl font-mono font-extrabold text-[var(--oem-gold)] mt-1 tabular-nums">
+                    {metrics.totalSchools}
+                  </div>
+                </div>
+                <div className="bg-white border border-[var(--oem-border)] rounded-xl p-5">
+                  <div className="text-xs text-[var(--oem-text-muted)]">Enseignants inscrits</div>
+                  <div className="text-2xl font-mono font-extrabold text-emerald-700 mt-1 tabular-nums">
+                    {metrics.totalTeachers}
+                  </div>
+                </div>
+              </div>
+
+              {/* Messages reçus */}
+              <div className="bg-white border border-[var(--oem-border)] rounded-xl p-5 space-y-3">
+                <h2 className="text-sm font-bold text-[var(--oem-purple-deep)]">
+                  Messages et demandes des établissements ({messages.length})
+                </h2>
+                {messages.length === 0 ? (
+                  <p className="text-xs text-[var(--oem-text-muted)]">Aucun message reçu.</p>
+                ) : (
+                  <div className="divide-y divide-[var(--oem-border)]">
+                    {messages.slice(0, 10).map((m) => (
+                      <div key={m.id} className="py-3 flex flex-wrap items-start justify-between gap-3">
+                        <div className="space-y-1 text-xs">
+                          <div className="font-bold text-[var(--oem-text)]">
+                            {m.name} {m.school ? `· ${m.school}` : ''} ·{' '}
+                            <span className="font-mono text-[var(--oem-purple-primary)]">
+                              {m.contact}
+                            </span>
+                          </div>
+                          <p className="text-slate-600">{m.message}</p>
+                        </div>
+                        {m.status === 'new' ? (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await markContactMessageHandled(m);
+                              await loadAdminData();
+                            }}
+                            className="px-3 py-1 rounded bg-[var(--oem-purple-soft)] text-[var(--oem-purple-deep)] text-xs font-semibold"
+                          >
+                            Marquer traité
+                          </button>
+                        ) : (
+                          <span className="text-xs font-semibold text-emerald-700">Traité</span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Dernières activités */}
+              <div className="bg-white border border-[var(--oem-border)] rounded-xl p-5 space-y-3">
+                <h2 className="text-sm font-bold text-[var(--oem-purple-deep)] flex items-center gap-2">
+                  <Activity className="w-4 h-4 text-[var(--oem-gold)]" />
+                  Activités récentes
+                </h2>
+                {logs.length === 0 ? (
+                  <p className="text-xs text-[var(--oem-text-muted)]">Aucune activité journalisée.</p>
+                ) : (
+                  <div className="divide-y divide-[var(--oem-border)] text-xs">
+                    {logs.slice(0, 8).map((l) => (
+                      <div key={l.id} className="py-2.5 flex items-center justify-between gap-4">
+                        <div>
+                          <span className="font-bold text-[var(--oem-purple-deep)]">{l.action}</span>
+                          {' · '}
+                          <span className="text-slate-600">{l.details}</span>
+                          {' — '}
+                          <span className="text-slate-400">{l.actorName}</span>
+                        </div>
+                        <span className="font-mono text-[11px] text-slate-400 shrink-0 tabular-nums">
+                          {formatFrenchDate(l.createdAt?.toDate())}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Section Identité visuelle (Logos & Favicon OEM) */}
+          {tab === 'branding' && (
+            <form
+              onSubmit={handleSaveBranding}
+              className="bg-white border border-[var(--oem-border)] rounded-xl p-6 space-y-6"
+            >
+              <div>
+                <h2 className="text-lg font-bold text-[var(--oem-purple-deep)]">
+                  Identité visuelle officielle OEM
+                </h2>
+                <p className="text-xs text-[var(--oem-text-muted)]">
+                  Importez le véritable logo officiel d’OEM. Il sera automatiquement appliqué dans
+                  l’en-tête, le pied de page, les examens, les résultats, les PDF et le favicon.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Nom de la plateforme
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={platformName}
+                    onChange={(e) => setPlatformName(e.target.value)}
+                    className="w-full px-3.5 py-2 rounded-lg border border-[var(--oem-border)] text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Slogan / Sous-titre
+                  </label>
+                  <input
+                    type="text"
+                    value={tagline}
+                    onChange={(e) => setTagline(e.target.value)}
+                    className="w-full px-3.5 py-2 rounded-lg border border-[var(--oem-border)] text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                {/* Logo fond clair */}
+                <div className="border border-[var(--oem-border)] rounded-xl p-4 space-y-3">
+                  <div className="text-xs font-bold text-[var(--oem-purple-deep)]">
+                    Logo principal (fond clair)
+                  </div>
+                  <div className="h-28 rounded-lg bg-slate-50 border border-dashed border-slate-300 flex items-center justify-center p-3">
+                    {logoLight ? (
+                      <img
+                        src={logoLight}
+                        alt="Aperçu logo fond clair"
+                        className="max-h-20 object-contain"
+                      />
+                    ) : (
+                      <div className="text-center text-xs text-slate-400">
+                        <ImageIcon className="w-6 h-6 mx-auto mb-1" />
+                        Emplacement neutre
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--oem-purple-soft)] text-[var(--oem-purple-deep)] text-xs font-bold cursor-pointer">
+                      <Upload className="w-3.5 h-3.5" />
+                      Importer
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          const url = await compressImageToDataUrl(file, {
+                            maxWidth: 480,
+                            maxHeight: 480,
+                            maxBytes: 150000,
+                            preserveTransparency: true,
+                          });
+                          setLogoLight(url);
+                        }}
+                      />
+                    </label>
+                    {logoLight && (
+                      <button
+                        type="button"
+                        onClick={() => setLogoLight('')}
+                        className="text-xs text-red-600 hover:underline"
+                      >
+                        Retirer
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Logo fond sombre */}
+                <div className="border border-[var(--oem-border)] rounded-xl p-4 space-y-3">
+                  <div className="text-xs font-bold text-[var(--oem-purple-deep)]">
+                    Logo version sombre (pied de page)
+                  </div>
+                  <div className="h-28 rounded-lg bg-[var(--oem-dark)] border border-slate-700 flex items-center justify-center p-3">
+                    {logoDark || logoLight ? (
+                      <img
+                        src={logoDark || logoLight}
+                        alt="Aperçu logo fond sombre"
+                        className="max-h-20 object-contain"
+                      />
+                    ) : (
+                      <div className="text-center text-xs text-white/50">
+                        <ImageIcon className="w-6 h-6 mx-auto mb-1" />
+                        Emplacement neutre
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--oem-purple-soft)] text-[var(--oem-purple-deep)] text-xs font-bold cursor-pointer">
+                      <Upload className="w-3.5 h-3.5" />
+                      Importer
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          const url = await compressImageToDataUrl(file, {
+                            maxWidth: 480,
+                            maxHeight: 480,
+                            maxBytes: 150000,
+                            preserveTransparency: true,
+                          });
+                          setLogoDark(url);
+                        }}
+                      />
+                    </label>
+                    {logoDark && (
+                      <button
+                        type="button"
+                        onClick={() => setLogoDark('')}
+                        className="text-xs text-red-600 hover:underline"
+                      >
+                        Retirer
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Favicon */}
+                <div className="border border-[var(--oem-border)] rounded-xl p-4 space-y-3">
+                  <div className="text-xs font-bold text-[var(--oem-purple-deep)]">
+                    Favicon du navigateur
+                  </div>
+                  <div className="h-28 rounded-lg bg-slate-50 border border-dashed border-slate-300 flex items-center justify-center p-3">
+                    {favicon ? (
+                      <img src={favicon} alt="Aperçu favicon" className="h-12 w-12 object-contain" />
+                    ) : (
+                      <div className="text-center text-xs text-slate-400">
+                        <ImageIcon className="w-6 h-6 mx-auto mb-1" />
+                        Aucun favicon
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--oem-purple-soft)] text-[var(--oem-purple-deep)] text-xs font-bold cursor-pointer">
+                      <Upload className="w-3.5 h-3.5" />
+                      Importer
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          const url = await compressImageToDataUrl(file, {
+                            maxWidth: 128,
+                            maxHeight: 128,
+                            maxBytes: 60000,
+                            preserveTransparency: true,
+                          });
+                          setFavicon(url);
+                        }}
+                      />
+                    </label>
+                    {favicon && (
+                      <button
+                        type="button"
+                        onClick={() => setFavicon('')}
+                        className="text-xs text-red-600 hover:underline"
+                      >
+                        Retirer
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between pt-2">
+                {brandingSavedMsg ? (
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
+                    <CheckCircle2 className="w-4 h-4" />
+                    Identité visuelle enregistrée et appliquée sur toute la plateforme.
+                  </span>
+                ) : (
+                  <span />
+                )}
+
+                <button
+                  type="submit"
+                  disabled={savingBranding}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[var(--oem-purple-primary)] text-white text-sm font-bold hover:bg-[var(--oem-purple-deep)] disabled:opacity-50"
+                >
+                  <Save className="w-4 h-4" />
+                  {savingBranding ? 'Enregistrement...' : 'Enregistrer les modifications'}
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* Section Établissements */}
+          {tab === 'schools' && (
+            <div className="space-y-6">
+              <form
+                onSubmit={handleAddSchool}
+                className="bg-white border border-[var(--oem-border)] rounded-xl p-5 space-y-4"
+              >
+                <h2 className="text-base font-bold text-[var(--oem-purple-deep)]">
+                  Ajouter un établissement
+                </h2>
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                  <input
+                    type="text"
+                    required
+                    value={schoolName}
+                    onChange={(e) => setSchoolName(e.target.value)}
+                    placeholder="Nom (ex. : Lycée Askia Mohamed)"
+                    className="sm:col-span-2 px-3 py-2 rounded-lg border border-[var(--oem-border)] text-sm"
+                  />
+                  <input
+                    type="text"
+                    required
+                    value={schoolCity}
+                    onChange={(e) => setSchoolCity(e.target.value)}
+                    placeholder="Ville (ex. : Bamako)"
+                    className="px-3 py-2 rounded-lg border border-[var(--oem-border)] text-sm"
+                  />
+                  <select
+                    value={schoolType}
+                    onChange={(e) => setSchoolType(e.target.value as SchoolType)}
+                    className="px-3 py-2 rounded-lg border border-[var(--oem-border)] text-sm bg-white"
+                  >
+                    <option value="Lycée">Lycée</option>
+                    <option value="École Fondamentale">École Fondamentale</option>
+                    <option value="Institut">Institut</option>
+                    <option value="Complexe Scolaire">Complexe Scolaire</option>
+                  </select>
+                </div>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-lg bg-[var(--oem-purple-primary)] text-white text-xs font-bold"
+                >
+                  Ajouter l’établissement
+                </button>
+              </form>
+
+              <div className="bg-white border border-[var(--oem-border)] rounded-xl overflow-hidden">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 border-b border-[var(--oem-border)] text-slate-600">
+                    <tr>
+                      <th className="py-3 px-4 font-semibold">Établissement</th>
+                      <th className="py-3 px-4 font-semibold">Ville</th>
+                      <th className="py-3 px-4 font-semibold">Type</th>
+                      <th className="py-3 px-4 font-semibold">Statut</th>
+                      <th className="py-3 px-4 font-semibold text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--oem-border)]">
+                    {schools.map((s) => (
+                      <tr key={s.id}>
+                        <td className="py-3 px-4 font-semibold">{s.name}</td>
+                        <td className="py-3 px-4">{s.city}</td>
+                        <td className="py-3 px-4">{s.type}</td>
+                        <td className="py-3 px-4">
+                          <span className={s.active ? 'text-emerald-700 font-semibold' : 'text-slate-400'}>
+                            {s.active ? 'Actif' : 'Désactivé'}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await saveSchool(
+                                {
+                                  id: s.id,
+                                  name: s.name,
+                                  city: s.city,
+                                  type: s.type,
+                                  active: !s.active,
+                                },
+                                actorId,
+                                actorName,
+                                s.createdAt,
+                                s.createdBy,
+                                adminCodeHash
+                              );
+                              await loadAdminData();
+                            }}
+                            className="px-3 py-1 rounded border border-[var(--oem-border)] font-semibold hover:bg-slate-50"
+                          >
+                            {s.active ? 'Désactiver' : 'Activer'}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* Section Classes & Matières */}
+          {tab === 'catalogs' && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* Classes */}
+              <div className="bg-white border border-[var(--oem-border)] rounded-xl p-5 space-y-4">
+                <h2 className="text-base font-bold text-[var(--oem-purple-deep)]">Classes</h2>
+                <form onSubmit={handleAddClass} className="flex flex-wrap gap-2">
+                  <input
+                    type="text"
+                    required
+                    value={className}
+                    onChange={(e) => setClassName(e.target.value)}
+                    placeholder="Ex. : TSE, 11e Sciences"
+                    className="flex-1 min-w-[140px] px-3 py-2 rounded-lg border border-[var(--oem-border)] text-xs"
+                  />
+                  <input
+                    type="text"
+                    required
+                    value={classLevel}
+                    onChange={(e) => setClassLevel(e.target.value)}
+                    placeholder="Niveau (ex. : Terminale)"
+                    className="w-32 px-3 py-2 rounded-lg border border-[var(--oem-border)] text-xs"
+                  />
+                  <button
+                    type="submit"
+                    className="px-3.5 py-2 rounded-lg bg-[var(--oem-purple-primary)] text-white text-xs font-bold"
+                  >
+                    Ajouter
+                  </button>
+                </form>
+
+                <div className="divide-y divide-[var(--oem-border)] text-xs">
+                  {classes.map((c) => (
+                    <div key={c.id} className="py-2.5 flex items-center justify-between gap-2">
+                      <div>
+                        <span className="font-bold">{c.name}</span>{' '}
+                        <span className="text-slate-500">· {c.level}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await saveSchoolClass(
+                            { id: c.id, name: c.name, level: c.level, active: !c.active },
+                            actorId,
+                            actorName,
+                            c.createdAt,
+                            c.createdBy,
+                            adminCodeHash
+                          );
+                          await loadAdminData();
+                        }}
+                        className={`font-semibold ${
+                          c.active ? 'text-emerald-700' : 'text-slate-400'
+                        }`}
+                      >
+                        {c.active ? 'Active' : 'Inactive'}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Matières */}
+              <div className="bg-white border border-[var(--oem-border)] rounded-xl p-5 space-y-4">
+                <h2 className="text-base font-bold text-[var(--oem-purple-deep)]">Matières</h2>
+                <form onSubmit={handleAddSubject} className="flex flex-wrap gap-2">
+                  <input
+                    type="text"
+                    required
+                    value={subjectName}
+                    onChange={(e) => setSubjectName(e.target.value)}
+                    placeholder="Ex. : Mathématiques"
+                    className="flex-1 min-w-[140px] px-3 py-2 rounded-lg border border-[var(--oem-border)] text-xs"
+                  />
+                  <input
+                    type="text"
+                    required
+                    value={subjectCode}
+                    onChange={(e) => setSubjectCode(e.target.value.toUpperCase())}
+                    placeholder="Code (MATH)"
+                    className="w-28 px-3 py-2 rounded-lg border border-[var(--oem-border)] font-mono text-xs uppercase"
+                  />
+                  <button
+                    type="submit"
+                    className="px-3.5 py-2 rounded-lg bg-[var(--oem-purple-primary)] text-white text-xs font-bold"
+                  >
+                    Ajouter
+                  </button>
+                </form>
+
+                <div className="divide-y divide-[var(--oem-border)] text-xs">
+                  {subjects.map((s) => (
+                    <div key={s.id} className="py-2.5 flex items-center justify-between gap-2">
+                      <div>
+                        <span className="font-mono font-bold text-[var(--oem-purple-primary)] mr-2">
+                          {s.code}
+                        </span>
+                        <span className="font-semibold">{s.name}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await saveSubject(
+                            { id: s.id, name: s.name, code: s.code, active: !s.active },
+                            actorId,
+                            actorName,
+                            s.createdAt,
+                            s.createdBy,
+                            adminCodeHash
+                          );
+                          await loadAdminData();
+                        }}
+                        className={`font-semibold ${
+                          s.active ? 'text-emerald-700' : 'text-slate-400'
+                        }`}
+                      >
+                        {s.active ? 'Active' : 'Inactive'}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Section Utilisateurs & Enseignants */}
+          {tab === 'users' && (
+            <div className="bg-white border border-[var(--oem-border)] rounded-xl overflow-hidden">
+              <div className="px-5 py-4 border-b border-[var(--oem-border)]">
+                <h2 className="text-base font-bold text-[var(--oem-purple-deep)]">
+                  Comptes enseignants et administrateurs ({users.length})
+                </h2>
+              </div>
+              {!isAdmin || !firebaseUser ? (
+                <div className="p-6 text-xs text-[var(--oem-text-muted)]">
+                  La gestion des comptes personnels des enseignants est protégée et requiert la
+                  connexion au compte créateur de la plateforme. Les onglets Identité visuelle,
+                  Établissements, Classes &amp; Matières et Code développeur restent accessibles
+                  directement avec votre code unique.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-50 border-b border-[var(--oem-border)] text-slate-600">
+                      <tr>
+                        <th className="py-3 px-4 font-semibold">Nom</th>
+                        <th className="py-3 px-4 font-semibold">E-mail</th>
+                        <th className="py-3 px-4 font-semibold">Statut</th>
+                        <th className="py-3 px-4 font-semibold">Rôle</th>
+                        <th className="py-3 px-4 font-semibold text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--oem-border)]">
+                      {users.map((u) => {
+                        const isTargetAdmin = adminIds.includes(u.uid);
+                        return (
+                          <tr key={u.uid}>
+                            <td className="py-3 px-4 font-semibold">{u.displayName}</td>
+                            <td className="py-3 px-4 font-mono text-slate-600">{u.email}</td>
+                            <td className="py-3 px-4">
+                              <span
+                                className={
+                                  u.status === 'active'
+                                    ? 'text-emerald-700 font-semibold'
+                                    : 'text-red-600 font-semibold'
+                                }
+                              >
+                                {u.status === 'active' ? 'Actif' : 'Désactivé'}
+                              </span>
+                            </td>
+                            <td className="py-3 px-4">
+                              {isTargetAdmin ? (
+                                <span className="inline-flex items-center gap-1 font-bold text-[var(--oem-gold)]">
+                                  <Shield className="w-3.5 h-3.5" />
+                                  Administrateur
+                                </span>
+                              ) : (
+                                'Enseignant'
+                              )}
+                            </td>
+                            <td className="py-3 px-4 text-right space-x-2 whitespace-nowrap">
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await updateUserStatusAdmin(
+                                    u,
+                                    u.status === 'active' ? 'disabled' : 'active',
+                                    firebaseUser.uid,
+                                    actorName
+                                  );
+                                  await loadAdminData();
+                                }}
+                                className="px-2.5 py-1 rounded border border-[var(--oem-border)] font-semibold hover:bg-slate-50"
+                              >
+                                {u.status === 'active' ? 'Suspendre' : 'Réactiver'}
+                              </button>
+                              {u.uid !== firebaseUser.uid && (
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    await toggleAdminRole(
+                                      u,
+                                      !isTargetAdmin,
+                                      firebaseUser.uid,
+                                      actorName
+                                    );
+                                    await loadAdminData();
+                                  }}
+                                  className="px-2.5 py-1 rounded bg-[var(--oem-purple-soft)] text-[var(--oem-purple-deep)] font-semibold"
+                                >
+                                  {isTargetAdmin ? 'Retirer Admin' : 'Nommer Admin'}
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Section Examens & Résultats */}
+          {tab === 'exams' && (
+            selectedExamForView ? (
+              <ExamGradingView
+                exam={selectedExamForView}
+                onBack={() => setSelectedExamForView(null)}
+                onExamUpdated={(updated) => {
+                  setSelectedExamForView(updated);
+                  setExams((prev) => prev.map((e) => (e.code === updated.code ? updated : e)));
+                }}
+              />
+            ) : (
+              <div className="bg-white border border-[var(--oem-border)] rounded-xl overflow-hidden">
+                <div className="px-5 py-4 border-b border-[var(--oem-border)]">
+                  <h2 className="text-base font-bold text-[var(--oem-purple-deep)]">
+                    Tous les examens de la plateforme ({exams.length})
+                  </h2>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-50 border-b border-[var(--oem-border)] text-slate-600">
+                      <tr>
+                        <th className="py-3 px-4 font-semibold">Code</th>
+                        <th className="py-3 px-4 font-semibold">Examen</th>
+                        <th className="py-3 px-4 font-semibold">Enseignant</th>
+                        <th className="py-3 px-4 font-semibold">Matière / Classe</th>
+                        <th className="py-3 px-4 font-semibold">Statut</th>
+                        <th className="py-3 px-4 font-semibold text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--oem-border)]">
+                      {exams.map((ex) => (
+                        <tr key={ex.code}>
+                          <td className="py-3 px-4 font-mono font-bold text-[var(--oem-purple-primary)]">
+                            {ex.code}
+                          </td>
+                          <td className="py-3 px-4 font-semibold">{ex.title}</td>
+                          <td className="py-3 px-4">{ex.teacherName}</td>
+                          <td className="py-3 px-4">
+                            {ex.subject} · {ex.className}
+                          </td>
+                          <td className="py-3 px-4">{ex.status}</td>
+                          <td className="py-3 px-4 text-right">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedExamForView(ex)}
+                              className="px-3 py-1 rounded bg-[var(--oem-purple-primary)] text-white font-bold"
+                            >
+                              Copies & Résultats
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )
+          )}
+
+          {/* Section Paramètres & Journaux */}
+          {tab === 'settings' && (
+            <div className="space-y-6">
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setSavingSettings(true);
+                  try {
+                    await savePlatformSettings(
+                      {
+                        allowTeacherRegistration: platformSettings.allowTeacherRegistration,
+                        defaultAutoSaveSeconds: platformSettings.defaultAutoSaveSeconds,
+                        supportContact: platformSettings.supportContact,
+                      },
+                      actorId,
+                      actorName,
+                      adminCodeHash
+                    );
+                    await loadAdminData();
+                  } finally {
+                    setSavingSettings(false);
+                  }
+                }}
+                className="bg-white border border-[var(--oem-border)] rounded-xl p-6 space-y-4"
+              >
+                <h2 className="text-base font-bold text-[var(--oem-purple-deep)]">
+                  Paramètres généraux de la plateforme
+                </h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Fréquence de sauvegarde automatique (secondes)
+                    </label>
+                    <input
+                      type="number"
+                      min="5"
+                      max="120"
+                      value={platformSettings.defaultAutoSaveSeconds}
+                      onChange={(e) =>
+                        setPlatformSettings((p) => ({
+                          ...p,
+                          defaultAutoSaveSeconds: Number(e.target.value),
+                        }))
+                      }
+                      className="w-full px-3 py-2 rounded-lg border border-[var(--oem-border)] text-sm font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Contact support affiché
+                    </label>
+                    <input
+                      type="text"
+                      value={platformSettings.supportContact}
+                      onChange={(e) =>
+                        setPlatformSettings((p) => ({ ...p, supportContact: e.target.value }))
+                      }
+                      className="w-full px-3 py-2 rounded-lg border border-[var(--oem-border)] text-sm"
+                    />
+                  </div>
+                </div>
+                <button
+                  type="submit"
+                  disabled={savingSettings}
+                  className="px-5 py-2 rounded-lg bg-[var(--oem-purple-primary)] text-white text-xs font-bold"
+                >
+                  {savingSettings ? 'Enregistrement...' : 'Enregistrer les paramètres'}
+                </button>
+              </form>
+
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (newDevCode.trim().length < 6) return;
+                  setSavingDevCode(true);
+                  setDevCodeSavedMsg(false);
+                  try {
+                    const hash = await sha256Hex(newDevCode.trim());
+                    await updateAdminGateCodeHash(hash, actorId, actorName, adminCodeHash);
+                    setAdminCodeHash(hash);
+                    setNewDevCode('');
+                    setDevCodeSavedMsg(true);
+                  } finally {
+                    setSavingDevCode(false);
+                  }
+                }}
+                className="bg-white border border-[var(--oem-border)] rounded-xl p-6 space-y-4"
+              >
+                <h2 className="text-base font-bold text-[var(--oem-purple-deep)]">
+                  Code unique d’accès développeur (Ctrl + Alt + A)
+                </h2>
+                <p className="text-xs text-[var(--oem-text-muted)]">
+                  Définissez un nouveau code unique (minimum 6 caractères) pour accéder à la console
+                  administrateur.
+                </p>
+                <div className="flex flex-wrap items-center gap-3">
+                  <input
+                    type="password"
+                    minLength={6}
+                    required
+                    value={newDevCode}
+                    onChange={(e) => setNewDevCode(e.target.value)}
+                    placeholder="Nouveau code unique..."
+                    className="flex-1 min-w-[220px] px-3.5 py-2 rounded-lg border border-[var(--oem-border)] font-mono text-sm"
+                  />
+                  <button
+                    type="submit"
+                    disabled={savingDevCode}
+                    className="px-5 py-2 rounded-lg bg-[var(--oem-gold)] text-white text-xs font-bold hover:bg-amber-700 disabled:opacity-50"
+                  >
+                    {savingDevCode ? 'Mise à jour...' : 'Mettre à jour le code'}
+                  </button>
+                </div>
+                {devCodeSavedMsg && (
+                  <p className="text-xs font-semibold text-emerald-700">
+                    Le nouveau code unique développeur a bien été enregistré.
+                  </p>
+                )}
+              </form>
+
+              <div className="bg-white border border-[var(--oem-border)] rounded-xl p-6 space-y-3">
+                <h2 className="text-base font-bold text-[var(--oem-purple-deep)]">
+                  Journaux d’activité complets ({logs.length})
+                </h2>
+                <div className="divide-y divide-[var(--oem-border)] text-xs max-h-96 overflow-y-auto">
+                  {logs.map((l) => (
+                    <div key={l.id} className="py-2.5 flex items-center justify-between gap-4">
+                      <div>
+                        <span className="font-bold text-[var(--oem-purple-deep)]">{l.action}</span>
+                        {' · '}
+                        <span className="text-slate-700">{l.details}</span>
+                        {' — '}
+                        <span className="text-slate-400">{l.actorName}</span>
+                      </div>
+                      <span className="font-mono text-[11px] text-slate-400 shrink-0 tabular-nums">
+                        {formatFrenchDate(l.createdAt?.toDate())}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </section>
+      </div>
+    </main>
+  );
+}

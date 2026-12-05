@@ -1,0 +1,37 @@
+@import "tailwindcss";
+
+:root {
+  /* OEM — Charte graphique centralisée (Violet profond, Violet secondaire, Or) */
+  --oem-purple-deep: #3b0764;
+  --oem-purple-primary: #4c1d95;
+  --oem-purple-secondary: #6d28d9;
+  --oem-purple-soft: #f5f3ff;
+  --oem-gold: #d97706;
+  --oem-gold-bright: #f59e0b;
+  --oem-gold-soft: #fef3c7;
+  --oem-dark: #160926;
+  --oem-canvas: #f8f7fb;
+  --oem-surface: #ffffff;
+  --oem-border: #e5e1ee;
+  --oem-text: #160926;
+  --oem-text-muted: #5b516d;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    background-color: var(--oem-canvas);
+    color: var(--oem-text);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  .font-mono {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}

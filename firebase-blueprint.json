@@ -1,0 +1,327 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Registered teacher or administrator profile.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 160 },
+        "role": { "type": "string", "enum": ["teacher", "admin"] },
+        "status": { "type": "string", "enum": ["active", "disabled"] },
+        "schoolName": { "type": "string", "maxLength": 150 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "role", "status", "createdAt", "updatedAt"]
+    },
+    "AdminRegistry": {
+      "title": "AdminRegistry",
+      "description": "Trusted administrator marker document.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "grantedBy": { "type": "string", "maxLength": 128 },
+        "codeHash": { "type": "string", "minLength": 64, "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "AdminGateSettings": {
+      "title": "AdminGateSettings",
+      "description": "SHA-256 hash of the developer admin access code.",
+      "type": "object",
+      "properties": {
+        "codeHash": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]+$" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["codeHash", "updatedBy", "updatedAt"]
+    },
+    "AdminSession": {
+      "title": "AdminSession",
+      "description": "Write-only developer admin proof verified atomically via server-side rules.",
+      "type": "object",
+      "properties": {
+        "codeHash": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["codeHash", "updatedAt"]
+    },
+    "School": {
+      "title": "School",
+      "description": "School institution in Mali.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 150 },
+        "city": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "type": { "type": "string", "enum": ["Lycée", "École Fondamentale", "Institut", "Complexe Scolaire"] },
+        "active": { "type": "boolean" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "city", "type", "active", "createdBy", "createdAt", "updatedAt"]
+    },
+    "SchoolClass": {
+      "title": "SchoolClass",
+      "description": "Academic class level (e.g., TSE, 9e Année).",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "level": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "active": { "type": "boolean" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "level", "active", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Subject": {
+      "title": "Subject",
+      "description": "Academic subject.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "code": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "active": { "type": "boolean" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "code", "active", "createdBy", "createdAt", "updatedAt"]
+    },
+    "BrandingSettings": {
+      "title": "BrandingSettings",
+      "description": "Visual identity logos, favicon, and platform branding.",
+      "type": "object",
+      "properties": {
+        "platformName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "tagline": { "type": "string", "maxLength": 250 },
+        "logoLight": { "type": "string", "maxLength": 250000 },
+        "logoDark": { "type": "string", "maxLength": 250000 },
+        "favicon": { "type": "string", "maxLength": 100000 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["platformName", "tagline", "logoLight", "logoDark", "favicon", "updatedBy", "updatedAt"]
+    },
+    "PlatformSettings": {
+      "title": "PlatformSettings",
+      "description": "General platform configuration.",
+      "type": "object",
+      "properties": {
+        "allowTeacherRegistration": { "type": "boolean" },
+        "defaultAutoSaveSeconds": { "type": "number" },
+        "supportContact": { "type": "string", "maxLength": 150 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["allowTeacherRegistration", "defaultAutoSaveSeconds", "supportContact", "updatedBy", "updatedAt"]
+    },
+    "Exam": {
+      "title": "Exam",
+      "description": "Exam configuration and questions without secret answer keys.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 4, "maxLength": 16, "pattern": "^[A-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "className": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "schoolName": { "type": "string", "maxLength": 150 },
+        "coefficient": { "type": "number" },
+        "durationMinutes": { "type": "number" },
+        "totalPoints": { "type": "number" },
+        "teacherId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teacherName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "status": { "type": "string", "enum": ["draft", "published", "closed"] },
+        "resultsPublished": { "type": "boolean" },
+        "allowAutoSubmit": { "type": "boolean" },
+        "startAt": { "type": "string", "format": "date-time" },
+        "endAt": { "type": "string", "format": "date-time" },
+        "questions": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "code",
+        "title",
+        "description",
+        "subject",
+        "className",
+        "schoolName",
+        "coefficient",
+        "durationMinutes",
+        "totalPoints",
+        "teacherId",
+        "teacherName",
+        "status",
+        "resultsPublished",
+        "allowAutoSubmit",
+        "startAt",
+        "endAt",
+        "questions",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ExamAnswerKey": {
+      "title": "ExamAnswerKey",
+      "description": "Private answer key for an exam, accessible only to the owning teacher or admin.",
+      "type": "object",
+      "properties": {
+        "examId": { "type": "string", "minLength": 4, "maxLength": 16, "pattern": "^[A-Z0-9_\\-]+$" },
+        "teacherId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "answers": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["examId", "teacherId", "answers", "updatedAt"]
+    },
+    "Submission": {
+      "title": "Submission",
+      "description": "Student exam copy identified by a unique tracking code.",
+      "type": "object",
+      "properties": {
+        "trackingCode": { "type": "string", "minLength": 8, "maxLength": 32, "pattern": "^[A-Z0-9_\\-]+$" },
+        "examId": { "type": "string", "minLength": 4, "maxLength": 16, "pattern": "^[A-Z0-9_\\-]+$" },
+        "examTitle": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "teacherId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentFirstName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "studentLastName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "studentClass": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "studentSchool": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "identityKey": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "sessionToken": { "type": "string", "minLength": 8, "maxLength": 128 },
+        "status": { "type": "string", "enum": ["in_progress", "submitted", "graded"] },
+        "answers": { "type": "object" },
+        "questionScores": { "type": "object" },
+        "questionComments": { "type": "object" },
+        "score": { "type": "number" },
+        "maxScore": { "type": "number" },
+        "teacherComment": { "type": "string", "maxLength": 2000 },
+        "startedAt": { "type": "string", "format": "date-time" },
+        "submittedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "timeSpentSeconds": { "type": "number" }
+      },
+      "required": [
+        "trackingCode",
+        "examId",
+        "examTitle",
+        "teacherId",
+        "studentFirstName",
+        "studentLastName",
+        "studentClass",
+        "studentSchool",
+        "identityKey",
+        "sessionToken",
+        "status",
+        "answers",
+        "questionScores",
+        "questionComments",
+        "score",
+        "maxScore",
+        "teacherComment",
+        "startedAt",
+        "updatedAt",
+        "timeSpentSeconds"
+      ]
+    },
+    "ExamLock": {
+      "title": "ExamLock",
+      "description": "Duplicate and impersonation prevention lock per student identity per exam.",
+      "type": "object",
+      "properties": {
+        "examId": { "type": "string", "minLength": 4, "maxLength": 16, "pattern": "^[A-Z0-9_\\-]+$" },
+        "trackingCode": { "type": "string", "minLength": 8, "maxLength": 32, "pattern": "^[A-Z0-9_\\-]+$" },
+        "sessionToken": { "type": "string", "minLength": 8, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["examId", "trackingCode", "sessionToken", "createdAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Platform audit log entry.",
+      "type": "object",
+      "properties": {
+        "actorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "action": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "details": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorId", "actorName", "action", "details", "createdAt"]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "Institutional contact or demonstration inquiry.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "school": { "type": "string", "maxLength": 150 },
+        "contact": { "type": "string", "minLength": 3, "maxLength": 150 },
+        "message": { "type": "string", "minLength": 5, "maxLength": 1500 },
+        "status": { "type": "string", "enum": ["new", "handled"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "school", "contact", "message", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Teacher and admin user profiles (PII restricted to owner and admin)."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRegistry" },
+      "description": "Trusted admin role registry."
+    },
+    "/adminSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/AdminSession" },
+      "description": "Write-only proof document for developer admin code authorization."
+    },
+    "/schools/{schoolId}": {
+      "schema": { "$ref": "#/entities/School" },
+      "description": "List of schools in Mali."
+    },
+    "/classes/{classId}": {
+      "schema": { "$ref": "#/entities/SchoolClass" },
+      "description": "List of academic classes."
+    },
+    "/subjects/{subjectId}": {
+      "schema": { "$ref": "#/entities/Subject" },
+      "description": "List of academic subjects."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/BrandingSettings" },
+      "description": "Platform settings and visual identity branding."
+    },
+    "/exams/{examId}": {
+      "schema": { "$ref": "#/entities/Exam" },
+      "description": "Public exam structure (without secret answers) keyed by access code."
+    },
+    "/exams/{examId}/private/answerKey": {
+      "schema": { "$ref": "#/entities/ExamAnswerKey" },
+      "description": "Private answer key readable only by the exam owner or admin."
+    },
+    "/submissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/Submission" },
+      "description": "Student exam submissions keyed by high-entropy tracking code."
+    },
+    "/examLocks/{lockId}": {
+      "schema": { "$ref": "#/entities/ExamLock" },
+      "description": "Anti-duplicate student participation locks per exam."
+    },
+    "/activityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Admin audit trail logs."
+    },
+    "/contactMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ContactMessage" },
+      "description": "Contact inquiries submitted from the site."
+    }
+  }
+}

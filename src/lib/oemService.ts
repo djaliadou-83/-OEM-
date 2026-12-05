@@ -394,9 +394,9 @@ export async function saveSubject(
 export const DEFAULT_BRANDING: BrandingSettings = {
   platformName: 'OEM — Objectif Examens Mali',
   tagline: "L’évaluation scolaire numérique au service du Mali",
-  logoLight: './pwa-192x192.png',
-  logoDark: './pwa-192x192.png',
-  favicon: './pwa-192x192.png',
+  logoLight: '',
+  logoDark: '',
+  favicon: '',
   updatedBy: '',
 };
 

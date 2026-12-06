@@ -104,10 +104,11 @@
         "logoLight": { "type": "string", "maxLength": 250000 },
         "logoDark": { "type": "string", "maxLength": 250000 },
         "favicon": { "type": "string", "maxLength": 100000 },
+        "mobileLogo": { "type": "string", "maxLength": 250000 },
         "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["platformName", "tagline", "logoLight", "logoDark", "favicon", "updatedBy", "updatedAt"]
+      "required": ["platformName", "tagline", "logoLight", "logoDark", "favicon", "mobileLogo", "updatedBy", "updatedAt"]
     },
     "PlatformSettings": {
       "title": "PlatformSettings",
@@ -268,6 +269,39 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["name", "school", "contact", "message", "status", "createdAt"]
+    },
+    "PlatformSummary": {
+      "title": "PlatformSummary",
+      "description": "Non-PII real-time aggregate platform counters for registrations, teachers, and traffic.",
+      "type": "object",
+      "properties": {
+        "totalUsers": { "type": "number" },
+        "totalTeachers": { "type": "number" },
+        "totalVisits": { "type": "number" },
+        "totalExamStarts": { "type": "number" },
+        "totalSubmissions": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["totalUsers", "totalTeachers", "totalVisits", "totalExamStarts", "totalSubmissions", "updatedAt"]
+    },
+    "TrafficEvent": {
+      "title": "TrafficEvent",
+      "description": "Real-time traffic and traceability event (page visits, registrations, logins, exam participation).",
+      "type": "object",
+      "properties": {
+        "eventType": {
+          "type": "string",
+          "enum": ["page_view", "teacher_register", "teacher_login", "exam_start", "exam_submit", "copy_lookup", "contact_submit"]
+        },
+        "page": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "actorRole": { "type": "string", "enum": ["visitor", "student", "teacher", "admin"] },
+        "actorLabel": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "deviceType": { "type": "string", "enum": ["mobile", "tablet", "desktop"] },
+        "sessionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "details": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["eventType", "page", "actorRole", "actorLabel", "deviceType", "sessionId", "details", "createdAt"]
     }
   },
   "firestore": {
@@ -322,6 +356,14 @@
     "/contactMessages/{messageId}": {
       "schema": { "$ref": "#/entities/ContactMessage" },
       "description": "Contact inquiries submitted from the site."
+    },
+    "/stats/{statId}": {
+      "schema": { "$ref": "#/entities/PlatformSummary" },
+      "description": "Live aggregate counts for registered users, teachers, and platform traffic."
+    },
+    "/trafficEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/TrafficEvent" },
+      "description": "Real-time traffic and traceability feed readable by verified administrators."
     }
   }
 }

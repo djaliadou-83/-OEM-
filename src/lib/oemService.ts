@@ -6,7 +6,10 @@ import {
   getDoc,
   getDocs,
   limit,
+  onSnapshot,
+  orderBy,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   Timestamp,
@@ -23,12 +26,16 @@ import {
   ExamAnswerKey,
   ExamLock,
   PlatformSettings,
+  PlatformSummary,
   School,
   SchoolClass,
   SchoolType,
   StudentAnswerValue,
   Subject,
   Submission,
+  TrafficDeviceType,
+  TrafficEvent,
+  TrafficEventType,
   UserProfile,
   UserStatus,
 } from '../types/oem';
@@ -75,6 +82,132 @@ export async function fetchActivityLogs(max = 80): Promise<ActivityLog[]> {
 }
 
 // ---------------------------------------------------------------------------
+// Traffic & Real-Time Platform Summary
+// ---------------------------------------------------------------------------
+export function getOrCreateTrafficSessionId(): string {
+  try {
+    const existing = sessionStorage.getItem('oem_traffic_sid');
+    if (existing && /^[a-zA-Z0-9_-]{8,64}$/.test(existing)) {
+      return existing;
+    }
+    const created = `sess_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+    sessionStorage.setItem('oem_traffic_sid', created);
+    return created;
+  } catch {
+    return `sess_${Date.now().toString(36)}`;
+  }
+}
+
+export function detectDeviceType(): TrafficDeviceType {
+  if (typeof window === 'undefined') return 'desktop';
+  const w = window.innerWidth;
+  if (w < 768) return 'mobile';
+  if (w < 1024) return 'tablet';
+  return 'desktop';
+}
+
+export async function incrementPlatformSummary(
+  kind: 'visit' | 'teacher_signup' | 'exam_start' | 'exam_submit'
+): Promise<void> {
+  const summaryRef = doc(db, 'stats', 'summary');
+  try {
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(summaryRef);
+      if (!snap.exists()) {
+        tx.set(summaryRef, {
+          totalUsers: kind === 'teacher_signup' ? 1 : 0,
+          totalTeachers: kind === 'teacher_signup' ? 1 : 0,
+          totalVisits: kind === 'visit' ? 1 : 0,
+          totalExamStarts: 0,
+          totalSubmissions: 0,
+          updatedAt: serverTimestamp(),
+        });
+        return;
+      }
+      const cur = snap.data() as PlatformSummary;
+      tx.update(summaryRef, {
+        totalUsers: (cur.totalUsers || 0) + (kind === 'teacher_signup' ? 1 : 0),
+        totalTeachers: (cur.totalTeachers || 0) + (kind === 'teacher_signup' ? 1 : 0),
+        totalVisits: (cur.totalVisits || 0) + (kind === 'visit' ? 1 : 0),
+        totalExamStarts: (cur.totalExamStarts || 0) + (kind === 'exam_start' ? 1 : 0),
+        totalSubmissions: (cur.totalSubmissions || 0) + (kind === 'exam_submit' ? 1 : 0),
+        updatedAt: serverTimestamp(),
+      });
+    });
+  } catch {
+    // Non-blocking telemetry counter update
+  }
+}
+
+export async function syncPlatformSummaryExactAdmin(
+  counts: {
+    totalUsers: number;
+    totalTeachers: number;
+    totalExamStarts: number;
+    totalSubmissions: number;
+  },
+  devCodeHash?: string | null
+): Promise<void> {
+  const summaryRef = doc(db, 'stats', 'summary');
+  try {
+    const snap = await getDoc(summaryRef);
+    const current = snap.exists() ? (snap.data() as PlatformSummary) : null;
+    const nextPayload = {
+      totalUsers: Math.max(counts.totalUsers, 0),
+      totalTeachers: Math.max(counts.totalTeachers, 0),
+      totalVisits: Math.max(current?.totalVisits || 0, 0),
+      totalExamStarts: Math.max(counts.totalExamStarts, current?.totalExamStarts || 0),
+      totalSubmissions: Math.max(counts.totalSubmissions, current?.totalSubmissions || 0),
+      updatedAt: serverTimestamp(),
+    };
+    const unchanged =
+      current &&
+      current.totalUsers === nextPayload.totalUsers &&
+      current.totalTeachers === nextPayload.totalTeachers &&
+      current.totalExamStarts === nextPayload.totalExamStarts &&
+      current.totalSubmissions === nextPayload.totalSubmissions;
+    if (unchanged) return;
+
+    const batch = writeBatch(db);
+    attachDevProof(batch, devCodeHash);
+    batch.set(summaryRef, nextPayload);
+    await batch.commit();
+  } catch {
+    // Non-blocking sync
+  }
+}
+
+export async function recordTrafficEvent(params: {
+  eventType: TrafficEventType;
+  page: string;
+  actorRole: 'visitor' | 'student' | 'teacher' | 'admin';
+  actorLabel: string;
+  details?: string;
+  countSessionVisit?: boolean;
+}): Promise<void> {
+  const id = `evt_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const sessionId = getOrCreateTrafficSessionId();
+  const deviceType = detectDeviceType();
+  try {
+    await setDoc(doc(db, 'trafficEvents', id), {
+      eventType: params.eventType,
+      page: params.page.slice(0, 60) || 'home',
+      actorRole: params.actorRole,
+      actorLabel: params.actorLabel.slice(0, 120) || 'Visiteur',
+      deviceType,
+      sessionId,
+      details: (params.details || '').slice(0, 300),
+      createdAt: serverTimestamp(),
+    });
+    if (params.countSessionVisit) {
+      await incrementPlatformSummary('visit');
+    }
+  } catch {
+    // Non-blocking traffic event
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Users & Admins
 // ---------------------------------------------------------------------------
 export async function ensureUserProfile(params: {
@@ -83,7 +216,7 @@ export async function ensureUserProfile(params: {
   email: string;
   phone?: string;
   isBootstrappedAdmin: boolean;
-}): Promise<{ profile: UserProfile; isAdmin: boolean }> {
+}): Promise<{ profile: UserProfile; isAdmin: boolean; isNewProfile: boolean }> {
   const userRef = doc(db, 'users', params.uid);
   const adminRef = doc(db, 'admins', params.uid);
   try {
@@ -91,7 +224,7 @@ export async function ensureUserProfile(params: {
     const isAdmin = params.isBootstrappedAdmin || adminSnap.exists();
 
     if (userSnap.exists()) {
-      return { profile: userSnap.data() as UserProfile, isAdmin };
+      return { profile: userSnap.data() as UserProfile, isAdmin, isNewProfile: false };
     }
 
     const newProfile = {
@@ -107,7 +240,7 @@ export async function ensureUserProfile(params: {
     };
     await setDoc(userRef, newProfile);
     const createdSnap = await getDoc(userRef);
-    return { profile: createdSnap.data() as UserProfile, isAdmin };
+    return { profile: createdSnap.data() as UserProfile, isAdmin, isNewProfile: true };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `users/${params.uid}`);
   }
@@ -659,7 +792,23 @@ export async function fetchSubmissionByTrackingCode(
   try {
     const snap = await getDoc(doc(db, 'submissions', code));
     if (!snap.exists()) return null;
-    return { id: snap.id, ...(snap.data() as Omit<Submission, 'id'>) };
+    const sub = { id: snap.id, ...(snap.data() as Omit<Submission, 'id'>) };
+    try {
+      const seenKey = `oem_copy_evt_${code}`;
+      if (!sessionStorage.getItem(seenKey)) {
+        sessionStorage.setItem(seenKey, '1');
+        void recordTrafficEvent({
+          eventType: 'copy_lookup',
+          page: 'copy',
+          actorRole: 'student',
+          actorLabel: `${sub.studentFirstName} ${sub.studentLastName}`.trim(),
+          details: `Consultation copie ${code} (${sub.examTitle})`,
+        });
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return sub;
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, `submissions/${code}`);
   }
@@ -752,6 +901,15 @@ export async function startOrResumeStudentExam(params: {
     });
     await batch.commit();
 
+    void incrementPlatformSummary('exam_start');
+    void recordTrafficEvent({
+      eventType: 'exam_start',
+      page: 'exam',
+      actorRole: 'student',
+      actorLabel: `${firstName.trim()} ${lastName.trim()}`.trim() || 'Élève',
+      details: `Démarrage épreuve ${exam.code} · ${className.trim()} (${schoolName.trim()})`,
+    });
+
     const createdSnap = await getDoc(subRef);
     return {
       outcome: 'started',
@@ -784,7 +942,18 @@ export async function syncStudentSubmission(params: {
     }
     await updateDoc(subRef, payload);
     const snap = await getDoc(subRef);
-    return { id: snap.id, ...(snap.data() as Omit<Submission, 'id'>) };
+    const sub = { id: snap.id, ...(snap.data() as Omit<Submission, 'id'>) };
+    if (submitNow) {
+      void incrementPlatformSummary('exam_submit');
+      void recordTrafficEvent({
+        eventType: 'exam_submit',
+        page: 'exam',
+        actorRole: 'student',
+        actorLabel: `${sub.studentFirstName} ${sub.studentLastName}`.trim(),
+        details: `Copie remise (${sub.examId} · ${trackingCode})`,
+      });
+    }
+    return sub;
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `submissions/${trackingCode}`);
   }
@@ -944,6 +1113,13 @@ export async function submitContactMessage(params: {
       status: 'new',
       createdAt: serverTimestamp(),
     });
+    void recordTrafficEvent({
+      eventType: 'contact_submit',
+      page: 'home',
+      actorRole: 'visitor',
+      actorLabel: params.name.trim(),
+      details: params.school.trim() ? `Demande de contact · ${params.school.trim()}` : 'Demande de contact',
+    });
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, `contactMessages/${id}`);
   }
@@ -981,20 +1157,127 @@ export async function fetchAdminDashboardMetrics(): Promise<{
   totalSchools: number;
   totalTeachers: number;
 }> {
-  try {
-    const [examsC, subsC, schoolsC, usersC] = await Promise.all([
-      getCountFromServer(collection(db, 'exams')),
-      getCountFromServer(collection(db, 'submissions')),
-      getCountFromServer(collection(db, 'schools')),
-      getCountFromServer(collection(db, 'users')),
-    ]);
-    return {
-      totalExams: examsC.data().count,
-      totalSubmissions: subsC.data().count,
-      totalSchools: schoolsC.data().count,
-      totalTeachers: usersC.data().count,
-    };
-  } catch {
-    return { totalExams: 0, totalSubmissions: 0, totalSchools: 0, totalTeachers: 0 };
-  }
+  const [examsRes, subsRes, schoolsRes, usersRes] = await Promise.allSettled([
+    getCountFromServer(collection(db, 'exams')),
+    getCountFromServer(collection(db, 'submissions')),
+    getCountFromServer(collection(db, 'schools')),
+    getCountFromServer(collection(db, 'users')),
+  ]);
+  return {
+    totalExams: examsRes.status === 'fulfilled' ? examsRes.value.data().count : 0,
+    totalSubmissions: subsRes.status === 'fulfilled' ? subsRes.value.data().count : 0,
+    totalSchools: schoolsRes.status === 'fulfilled' ? schoolsRes.value.data().count : 0,
+    totalTeachers: usersRes.status === 'fulfilled' ? usersRes.value.data().count : 0,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Real-Time Admin Subscriptions (onSnapshot)
+// ---------------------------------------------------------------------------
+export function subscribePlatformSummary(
+  onData: (summary: PlatformSummary | null) => void,
+  onError?: (err: Error) => void
+): () => void {
+  const ref = doc(db, 'stats', 'summary');
+  return onSnapshot(
+    ref,
+    (snap) => {
+      onData(snap.exists() ? (snap.data() as PlatformSummary) : null);
+    },
+    (error) => {
+      onError?.(error);
+    }
+  );
+}
+
+export function subscribeAllUsersAdmin(
+  onData: (users: UserProfile[]) => void,
+  onError?: (err: Error) => void
+): () => void {
+  const q = query(collection(db, 'users'), orderBy('createdAt', 'desc'), limit(250));
+  return onSnapshot(
+    q,
+    (snap) => {
+      onData(snap.docs.map((d) => d.data() as UserProfile));
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, 'users');
+      } catch (wrapped) {
+        onError?.(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
+      }
+    }
+  );
+}
+
+export function subscribeAllAdmins(
+  onData: (adminIds: string[]) => void,
+  onError?: (err: Error) => void
+): () => void {
+  const q = query(collection(db, 'admins'), limit(100));
+  return onSnapshot(
+    q,
+    (snap) => {
+      onData(snap.docs.map((d) => d.id));
+    },
+    (error) => {
+      onError?.(error);
+    }
+  );
+}
+
+export function subscribeTrafficEventsAdmin(
+  onData: (events: TrafficEvent[]) => void,
+  onError?: (err: Error) => void
+): () => void {
+  const q = query(collection(db, 'trafficEvents'), orderBy('createdAt', 'desc'), limit(150));
+  return onSnapshot(
+    q,
+    (snap) => {
+      onData(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<TrafficEvent, 'id'>) })));
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, 'trafficEvents');
+      } catch (wrapped) {
+        onError?.(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
+      }
+    }
+  );
+}
+
+export function subscribeActivityLogsAdmin(
+  onData: (logs: ActivityLog[]) => void,
+  onError?: (err: Error) => void
+): () => void {
+  const q = query(collection(db, 'activityLogs'), orderBy('createdAt', 'desc'), limit(100));
+  return onSnapshot(
+    q,
+    (snap) => {
+      onData(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ActivityLog, 'id'>) })));
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, 'activityLogs');
+      } catch (wrapped) {
+        onError?.(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
+      }
+    }
+  );
+}
+
+export function subscribeContactMessagesAdmin(
+  onData: (msgs: ContactMessage[]) => void,
+  onError?: (err: Error) => void
+): () => void {
+  const q = query(collection(db, 'contactMessages'), orderBy('createdAt', 'desc'), limit(100));
+  return onSnapshot(
+    q,
+    (snap) => {
+      onData(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ContactMessage, 'id'>) })));
+    },
+    (error) => {
+      onError?.(error);
+    }
+  );
 }

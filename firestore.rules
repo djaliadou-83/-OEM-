@@ -305,6 +305,45 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidPlatformSummary(data) {
+      return data.keys().hasAll([
+          'totalUsers', 'totalTeachers', 'totalVisits',
+          'totalExamStarts', 'totalSubmissions', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'totalUsers', 'totalTeachers', 'totalVisits',
+          'totalExamStarts', 'totalSubmissions', 'updatedAt'
+        ])
+        && data.totalUsers is int && data.totalUsers >= 0 && data.totalUsers <= 10000000
+        && data.totalTeachers is int && data.totalTeachers >= 0 && data.totalTeachers <= 10000000
+        && data.totalVisits is int && data.totalVisits >= 0 && data.totalVisits <= 100000000
+        && data.totalExamStarts is int && data.totalExamStarts >= 0 && data.totalExamStarts <= 100000000
+        && data.totalSubmissions is int && data.totalSubmissions >= 0 && data.totalSubmissions <= 100000000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTrafficEvent(data) {
+      return data.keys().hasAll([
+          'eventType', 'page', 'actorRole', 'actorLabel',
+          'deviceType', 'sessionId', 'details', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'eventType', 'page', 'actorRole', 'actorLabel',
+          'deviceType', 'sessionId', 'details', 'createdAt'
+        ])
+        && data.eventType in [
+          'page_view', 'teacher_register', 'teacher_login',
+          'exam_start', 'exam_submit', 'copy_lookup', 'contact_submit'
+        ]
+        && data.page is string && data.page.size() >= 1 && data.page.size() <= 60
+        && data.actorRole in ['visitor', 'student', 'teacher', 'admin']
+        && data.actorLabel is string && data.actorLabel.size() >= 1 && data.actorLabel.size() <= 120
+        && data.deviceType in ['mobile', 'tablet', 'desktop']
+        && isValidId(data.sessionId)
+        && data.details is string && data.details.size() <= 300
+        && data.createdAt is timestamp;
+    }
+
     // -------------------------------------------------------------------------
     // Collection Rules
     // -------------------------------------------------------------------------
@@ -586,6 +625,70 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
       allow delete: if isAdmin() && isValidId(messageId);
+    }
+
+    match /stats/{statId} {
+      allow get: if isValidId(statId) && statId == 'summary';
+      allow list: if false;
+      allow create: if isValidId(statId)
+        && statId == 'summary'
+        && isValidPlatformSummary(incoming())
+        && incoming().updatedAt == request.time
+        && (
+          isAdminOrDev() ||
+          (
+            incoming().totalUsers >= 0 && incoming().totalUsers <= 1
+            && incoming().totalTeachers >= 0 && incoming().totalTeachers <= 1
+            && incoming().totalVisits >= 0 && incoming().totalVisits <= 1
+            && incoming().totalExamStarts == 0
+            && incoming().totalSubmissions == 0
+          )
+        );
+      allow update: if isValidId(statId)
+        && statId == 'summary'
+        && isValidPlatformSummary(incoming())
+        && incoming().updatedAt == request.time
+        && (
+          isAdminOrDev() ||
+          (
+            incoming().totalUsers == existing().totalUsers &&
+            incoming().totalTeachers == existing().totalTeachers &&
+            incoming().totalVisits == existing().totalVisits + 1 &&
+            incoming().totalExamStarts == existing().totalExamStarts &&
+            incoming().totalSubmissions == existing().totalSubmissions
+          ) ||
+          (
+            isTeacherSignedIn() &&
+            incoming().totalUsers == existing().totalUsers + 1 &&
+            incoming().totalTeachers == existing().totalTeachers + 1 &&
+            incoming().totalVisits == existing().totalVisits &&
+            incoming().totalExamStarts == existing().totalExamStarts &&
+            incoming().totalSubmissions == existing().totalSubmissions
+          ) ||
+          (
+            incoming().totalUsers == existing().totalUsers &&
+            incoming().totalTeachers == existing().totalTeachers &&
+            incoming().totalVisits == existing().totalVisits &&
+            incoming().totalExamStarts == existing().totalExamStarts + 1 &&
+            incoming().totalSubmissions == existing().totalSubmissions
+          ) ||
+          (
+            incoming().totalUsers == existing().totalUsers &&
+            incoming().totalTeachers == existing().totalTeachers &&
+            incoming().totalVisits == existing().totalVisits &&
+            incoming().totalExamStarts == existing().totalExamStarts &&
+            incoming().totalSubmissions == existing().totalSubmissions + 1
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /trafficEvents/{eventId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(eventId)
+        && isValidTrafficEvent(incoming())
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
     }
   }
 }

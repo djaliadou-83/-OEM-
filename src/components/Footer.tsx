@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
-import { Loader2, Mail, X } from 'lucide-react';
+import { Loader2, Mail, Smartphone, X } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
+import { requestPWAInstallModal, usePWAInstall } from '../hooks/usePWAInstall';
 import { submitContactMessage } from '../lib/oemService';
 import { OemLogo } from './OemLogo';
 
 export function Footer() {
   const { branding } = useApp();
+  const { isInstalled } = usePWAInstall();
   const [contactOpen, setContactOpen] = useState(false);
   const [name, setName] = useState('');
   const [school, setSchool] = useState('');
@@ -55,6 +57,16 @@ export function Footer() {
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6 text-xs text-white/75">
+            {!isInstalled && (
+              <button
+                type="button"
+                onClick={requestPWAInstallModal}
+                className="inline-flex items-center gap-1.5 py-1.5 hover:text-[var(--oem-gold-bright)] transition-colors whitespace-nowrap"
+              >
+                <Smartphone className="w-3.5 h-3.5" />
+                Installer l’application
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {

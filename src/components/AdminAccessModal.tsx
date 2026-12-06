@@ -21,9 +21,10 @@ export function AdminAccessModal() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       // Raccourci clavier développeur : Ctrl + Alt + A ou Alt + Shift + A (Cmd + Alt + A sur Mac)
-      const key = e.key.toLowerCase();
-      const isCtrlAltA = (e.ctrlKey || e.metaKey) && e.altKey && key === 'a';
-      const isAltShiftA = e.altKey && e.shiftKey && key === 'a';
+      const key = typeof e.key === 'string' ? e.key.toLowerCase() : '';
+      const isKeyA = key === 'a' || e.code === 'KeyA';
+      const isCtrlAltA = (e.ctrlKey || e.metaKey) && e.altKey && isKeyA;
+      const isAltShiftA = e.altKey && e.shiftKey && isKeyA;
       if (isCtrlAltA || isAltShiftA) {
         e.preventDefault();
         setError(null);

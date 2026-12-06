@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import {
   createUserWithEmailAndPassword,
   onAuthStateChanged,
+  sendEmailVerification,
   signInWithEmailAndPassword,
   signOut,
   updateProfile,
@@ -12,8 +13,10 @@ import {
   DEFAULT_BRANDING,
   ensureUserProfile,
   fetchBrandingSettings,
+  incrementPlatformSummary,
+  logActivity,
+  recordTrafficEvent,
 } from '../lib/oemService';
-import { sanitizeSafeImageSrc } from '../lib/utils';
 import { BrandingSettings, UserProfile } from '../types/oem';
 
 export type AppRoute =
@@ -108,6 +111,8 @@ interface AppContextValue {
     password: string;
   }) => Promise<{ ok: boolean; user?: User; error?: string }>;
   logout: () => Promise<void>;
+  sendAdminVerificationEmail: () => Promise<{ ok: boolean; error?: string }>;
+  reloadAndRefreshAdmin: () => Promise<boolean>;
   branding: BrandingSettings;
   refreshBranding: () => Promise<void>;
 }
@@ -165,17 +170,62 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (branding.platformName) {
       document.title = branding.platformName;
     }
-    const safeFavicon = sanitizeSafeImageSrc(branding.favicon);
-    if (safeFavicon) {
-      let link = document.querySelector<HTMLLinkElement>("link[rel='icon']");
-      if (!link) {
-        link = document.createElement('link');
-        link.rel = 'icon';
-        document.head.appendChild(link);
+  }, [branding.platformName]);
+
+  useEffect(() => {
+    if (!authReady) return;
+    const pageKey = route.page;
+    try {
+      const countKey = 'oem_session_visit_counted';
+      const isFirstSessionVisit = !sessionStorage.getItem(countKey);
+      const pvCooldownKey = `oem_pv_ts_${pageKey}`;
+      const lastTs = Number(sessionStorage.getItem(pvCooldownKey) || '0');
+      const now = Date.now();
+      const totalEvtCount = Number(sessionStorage.getItem('oem_pv_count') || '0');
+
+      if (!isFirstSessionVisit && (now - lastTs < 60000 || totalEvtCount >= 25)) {
+        return;
       }
-      link.href = safeFavicon;
+
+      if (isFirstSessionVisit) {
+        sessionStorage.setItem(countKey, '1');
+      }
+      sessionStorage.setItem(pvCooldownKey, String(now));
+      sessionStorage.setItem('oem_pv_count', String(totalEvtCount + 1));
+
+      const pageLabels: Record<AppRoute['page'], string> = {
+        home: 'Accueil',
+        'open-exams': 'Examens ouverts',
+        exam: 'Salle d’examen',
+        copy: 'Suivi de copie',
+        teacher: 'Espace enseignant',
+        admin: 'Console admin',
+      };
+
+      const actorRole = isAdmin
+        ? 'admin'
+        : firebaseUser
+          ? 'teacher'
+          : pageKey === 'exam' || pageKey === 'copy'
+            ? 'student'
+            : 'visitor';
+      const actorLabel =
+        profile?.displayName ||
+        firebaseUser?.displayName ||
+        (actorRole === 'student' ? 'Élève' : 'Visiteur');
+
+      void recordTrafficEvent({
+        eventType: 'page_view',
+        page: pageKey,
+        actorRole,
+        actorLabel,
+        details: `Visite · ${pageLabels[pageKey]}`,
+        countSessionVisit: isFirstSessionVisit,
+      });
+    } catch {
+      // Ignore storage failures
     }
-  }, [branding]);
+  }, [authReady, route.page, isAdmin, firebaseUser, profile?.displayName]);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
@@ -274,13 +324,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
         const cred = await createUserWithEmailAndPassword(auth, cleanEmail, params.password);
         await updateProfile(cred.user, { displayName: cleanName });
-        await ensureUserProfile({
+        const res = await ensureUserProfile({
           uid: cred.user.uid,
           displayName: cleanName,
           email: cleanEmail,
           phone: cleanPhone,
           isBootstrappedAdmin: false,
         });
+        if (res.isNewProfile) {
+          await incrementPlatformSummary('teacher_signup');
+        }
+        await Promise.allSettled([
+          recordTrafficEvent({
+            eventType: 'teacher_register',
+            page: 'teacher',
+            actorRole: 'teacher',
+            actorLabel: cleanName,
+            details: cleanPhone ? `Inscription enseignant · ${cleanPhone}` : 'Nouvelle inscription enseignant',
+          }),
+          logActivity(cred.user.uid, cleanName, 'Inscription enseignant', cleanName),
+        ]);
         // Déconnexion immédiate pour rediriger vers l'écran « Se connecter » pré-rempli
         await signOut(auth);
         setFirebaseUser(null);
@@ -313,6 +376,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           params.email.trim().toLowerCase(),
           params.password
         );
+        const label = cred.user.displayName || params.email.trim().toLowerCase();
+        void recordTrafficEvent({
+          eventType: 'teacher_login',
+          page: 'teacher',
+          actorRole: 'teacher',
+          actorLabel: label,
+          details: 'Connexion espace enseignant',
+        });
+        void logActivity(cred.user.uid, label, 'Connexion enseignant', 'Connexion réussie');
         return { ok: true, user: cred.user };
       } catch (err) {
         const message = mapFirebaseAuthError(err);
@@ -328,6 +400,31 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setAdminCodeHash(null);
     navigate('/');
   }, [navigate, setAdminCodeHash]);
+
+  const sendAdminVerificationEmail = useCallback(async (): Promise<{
+    ok: boolean;
+    error?: string;
+  }> => {
+    const user = auth.currentUser;
+    if (!user) {
+      return { ok: false, error: 'Aucun compte connecté.' };
+    }
+    try {
+      await sendEmailVerification(user);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: mapFirebaseAuthError(err) };
+    }
+  }, []);
+
+  const reloadAndRefreshAdmin = useCallback(async (): Promise<boolean> => {
+    const user = auth.currentUser;
+    if (!user) return false;
+    await user.reload();
+    await user.getIdToken(true);
+    setFirebaseUser(auth.currentUser);
+    return refreshAdminRole();
+  }, [refreshAdminRole]);
 
   return (
     <AppContext.Provider
@@ -350,6 +447,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         registerTeacherWithEmail,
         loginTeacherWithEmail,
         logout,
+        sendAdminVerificationEmail,
+        reloadAndRefreshAdmin,
         branding,
         refreshBranding,
       }}

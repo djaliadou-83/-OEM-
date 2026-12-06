@@ -80,17 +80,26 @@ export default defineConfig(({ command }) => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],
+        includeAssets: [
+          'apple-touch-icon.png',
+          'pwa-192x192.png',
+          'pwa-512x512.png',
+          'pwa-maskable-512x512.png',
+          'icon.svg',
+          'icon.png',
+        ],
         manifest: {
-          id: '/',
+          id: './',
           name: 'OEM — Objectif Examens Mali',
           short_name: 'OEM Mali',
           description: 'Plateforme numérique d’évaluation et de gestion des examens scolaires au Mali.',
-          theme_color: '#5b21b6',
-          background_color: '#f8fafc',
+          theme_color: '#3b0764',
+          background_color: '#f8f7fb',
           display: 'standalone',
+          orientation: 'portrait-primary',
           start_url: './',
           scope: './',
+          lang: 'fr',
           icons: [
             {
               src: './pwa-192x192.png',
@@ -117,6 +126,10 @@ export default defineConfig(({ command }) => {
           type: 'module',
         },
         workbox: {
+          globPatterns: ['**/*.{js,css,html,png,svg,webmanifest}'],
+          cleanupOutdatedCaches: true,
+          clientsClaim: true,
+          skipWaiting: true,
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         },
       }),

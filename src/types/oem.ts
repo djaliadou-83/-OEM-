@@ -189,3 +189,35 @@ export interface ContactMessage {
   status: 'new' | 'handled';
   createdAt: Timestamp;
 }
+
+export type TrafficEventType =
+  | 'page_view'
+  | 'teacher_register'
+  | 'teacher_login'
+  | 'exam_start'
+  | 'exam_submit'
+  | 'copy_lookup'
+  | 'contact_submit';
+
+export type TrafficDeviceType = 'mobile' | 'tablet' | 'desktop';
+
+export interface TrafficEvent {
+  id: string;
+  eventType: TrafficEventType;
+  page: string;
+  actorRole: 'visitor' | 'student' | 'teacher' | 'admin';
+  actorLabel: string;
+  deviceType: TrafficDeviceType;
+  sessionId: string;
+  details: string;
+  createdAt: Timestamp;
+}
+
+export interface PlatformSummary {
+  totalUsers: number;
+  totalTeachers: number;
+  totalVisits: number;
+  totalExamStarts: number;
+  totalSubmissions: number;
+  updatedAt?: Timestamp;
+}
